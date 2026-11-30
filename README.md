@@ -54,21 +54,17 @@ runtime.
 </p>
 <p align="center"><sub>Relay 6/6 is a mechanical protocol check; behavioral results are reported separately.</sub></p>
 
-**This checkout is the 3.1.0 tree plus the changes under `[Unreleased]` in
-the [changelog](CHANGELOG.md).** The manifests and the newest released entry
-agree.
+**This checkout is the 3.2.0 tree.** The manifests and the top
+[changelog](CHANGELOG.md) entry agree, and this document describes that source.
 
-- Unreleased: `/ship` commits, pushes and deploys verified work in one
-  request, after a preflight of the repository, branch, working tree,
-  upstream and commit identity. Deploy targets come from a `.ship.json` at
-  the repository root, and a production target waits for a yes. The npm
-  package 3.1.0 does not include it yet.
-- 3.1.0: `LUCIAZERO_VERIFY_CMD` takes one command per line and counts a verify
-  run behind a `cd`, a wrapper or an assignment, so the fast and full tiers can
-  both be listed. A strict verify command that times out says so. In the
-  checkout-only Agent Bus beta, `lucia stop` ends the recorded daemon, only one
-  daemon serves a state directory, and `service install` refuses beside a
-  daemon the service did not start.
+- 3.2.0 adds `/ship`, the fourteenth skill: one request commits, pushes and
+  deploys verified work, after a preflight of the repository, branch, working
+  tree, upstream and commit identity. Deploy targets come from a `.ship.json`
+  at the repository root, and a production target waits for a yes.
+- 3.1.0 let `LUCIAZERO_VERIFY_CMD` take one command per line and count a
+  verify run behind a `cd`, a wrapper or an assignment, made a strict verify
+  timeout say so, and gave the checkout-only Agent Bus beta `lucia stop` and
+  one daemon per state directory.
 - 3.0.1 fixed the stop nudge after a failing verify, counted files changed
   through the shell as edits, made the Linux service unit load, and taught
   the Bash installers CRLF.
@@ -191,7 +187,7 @@ rest activate when their moment arrives.
 technical evidence plain. Plugin users invoke `/luciazero:imouto-mode focus`;
 Codex users invoke `$imouto-mode focus`.
 
-`/ship` (unreleased) stops when its preflight blocks: a detached HEAD or a
+`/ship` stops when its preflight blocks: a detached HEAD or a
 merge, rebase or similar operation in progress, a branch behind its remote, a
 branch the target does not allow, a secret that is staged or sits in an
 unpushed commit, or an unpushed commit by an email other than the one

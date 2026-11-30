@@ -7,6 +7,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-11-30
+
 ### Added
 
 - **`/ship`** commits, pushes and deploys verified work in one request.

@@ -53,20 +53,17 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 </p>
 <p align="center"><sub>Relay 6/6 เป็นการตรวจ protocol ด้วยเครื่อง ส่วนผลด้านพฤติกรรมรายงานแยกต่างหาก</sub></p>
 
-**checkout นี้คือ tree ของ 3.1.0 รวมกับการเปลี่ยนแปลงใต้ `[Unreleased]` ใน
-[changelog](CHANGELOG.md)** manifest กับรายการที่ release ล่าสุดตรงกัน
+**checkout นี้คือ tree ของ 3.2.0** manifest กับรายการบนสุดใน
+[changelog](CHANGELOG.md) ตรงกัน และเอกสารนี้อธิบาย source นั้น
 
-- ยังไม่ release: `/ship` commit, push และ deploy งานที่ verify แล้วในคำขอเดียว
-  หลัง preflight ตรวจ repository, branch, working tree, upstream และ identity
-  ของ commit โดย target สำหรับ deploy มาจาก `.ship.json` ที่ root ของ
-  repository และ target production รอคำยืนยัน แพ็กเกจ npm 3.1.0 ยังไม่มี
-  skill นี้
-- 3.1.0: `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่ง และนับ verify ที่รัน
-  หลัง `cd`, wrapper หรือ assignment จึงใส่ได้ทั้ง tier เร็วและ tier เต็ม
-  strict verify ที่ timeout จะบอกว่า timeout ส่วนใน Agent Bus beta
-  (เฉพาะ checkout) `lucia stop` หยุด daemon ที่บันทึกไว้, state directory
-  หนึ่งมี daemon ได้ตัวเดียว และ `service install` ไม่ติดตั้งข้าง daemon
-  ที่ service ไม่ได้เปิดเอง
+- 3.2.0 เพิ่ม `/ship` เป็น skill ตัวที่ 14: คำขอเดียว commit, push และ deploy
+  งานที่ verify แล้ว หลัง preflight ตรวจ repository, branch, working tree,
+  upstream และ identity ของ commit โดย target สำหรับ deploy มาจาก `.ship.json`
+  ที่ root ของ repository และ target production รอคำยืนยัน
+- 3.1.0 ให้ `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่งและนับ verify ที่รัน
+  หลัง `cd`, wrapper หรือ assignment, ให้ strict verify ที่ timeout บอกว่า
+  timeout และเพิ่ม `lucia stop` กับ daemon หนึ่งตัวต่อ state directory ให้
+  Agent Bus beta (เฉพาะ checkout)
 - 3.0.1 แก้ให้ stop nudge ไม่เงียบหลัง verify ที่ fail, นับไฟล์ที่แก้ผ่าน
   shell เป็นการแก้ไข, ให้ service บน Linux โหลดได้ และให้ Bash installer
   จัดการ CRLF ได้
@@ -189,7 +186,7 @@ bash docs/assets/relay-demo.sh        # การส่งต่องานข�
 ผู้ใช้ plugin เรียก `/luciazero:imouto-mode focus`; ผู้ใช้ Codex เรียก
 `$imouto-mode focus`
 
-`/ship` (ยังไม่ release) หยุดเมื่อ preflight บล็อก ได้แก่ HEAD แบบ detached หรือมี
+`/ship` หยุดเมื่อ preflight บล็อก ได้แก่ HEAD แบบ detached หรือมี
 merge, rebase หรืองานแบบเดียวกันค้างอยู่, branch ตามหลัง remote, branch ที่ target
 ไม่อนุญาต, secret ที่ stage ไว้หรืออยู่ใน commit ที่ยังไม่ push หรือ commit ที่ยังไม่
 push ซึ่งใช้ email อื่นจากที่ `.ship.json` กำหนด ถ้าไม่มี `.ship.json` จะ commit และ

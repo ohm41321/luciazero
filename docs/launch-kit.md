@@ -40,7 +40,7 @@ demo to show drift detection, evidence replay, and explicit consumption.
 
 Safe claims for the README or a release post:
 
-- 13 on-demand skills (the canonical inventory is `skills/catalog.txt`)
+- 14 on-demand skills (the canonical inventory is `skills/catalog.txt`)
 - Claude Code, Codex CLI, and compatible skill-runtime install paths
 - Relay protocol fixture: reference 6/6; generic Markdown handoff 1/6; stale
   fingerprint 5/6

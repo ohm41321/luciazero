@@ -6,6 +6,7 @@ plan
 debug
 bisect
 done
+ship
 lucia-relay
 lucia-bus
 lucia-chat

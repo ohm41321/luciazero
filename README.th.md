@@ -24,7 +24,7 @@
   <a href="#เริ่มใช้ใน-30-วินาที">เริ่มใช้</a> ·
   <a href="#ปกป้องอะไร">ปกป้องอะไร</a> ·
   <a href="#ดูลูปการทำงาน">ลูป</a> ·
-  <a href="#ภาพรวม-skill-ทั้ง-13-ตัว">Skill</a> ·
+  <a href="#ภาพรวม-skill-ทั้ง-14-ตัว">Skill</a> ·
   <a href="#ส่งต่องานข้าม-agent">Relay</a> ·
   <a href="#ให้-agent-สองตัวส่งงานหากัน">Agent Bus</a> ·
   <a href="#ติดตั้ง">ติดตั้ง</a> ·
@@ -49,13 +49,18 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 | **ส่งต่องาน** | `/lucia-relay` ส่งหลักฐาน next action และ negative knowledge ไปยัง session, agent หรือเครื่องอื่น |
 
 <p align="center">
-  <strong>13 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
+  <strong>14 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
 </p>
 <p align="center"><sub>Relay 6/6 เป็นการตรวจ protocol ด้วยเครื่อง ส่วนผลด้านพฤติกรรมรายงานแยกต่างหาก</sub></p>
 
-**checkout นี้คือ tree ของ 3.1.0** manifest กับรายการบนสุดใน
-[changelog](CHANGELOG.md) ตรงกัน และเอกสารนี้อธิบาย source นั้น
+**checkout นี้คือ tree ของ 3.1.0 รวมกับการเปลี่ยนแปลงใต้ `[Unreleased]` ใน
+[changelog](CHANGELOG.md)** manifest กับรายการที่ release ล่าสุดตรงกัน
 
+- ยังไม่ release: `/ship` commit, push และ deploy งานที่ verify แล้วในคำขอเดียว
+  หลัง preflight ตรวจ repository, branch, working tree, upstream และ identity
+  ของ commit โดย target สำหรับ deploy มาจาก `.ship.json` ที่ root ของ
+  repository และ target production รอคำยืนยัน แพ็กเกจ npm 3.1.0 ยังไม่มี
+  skill นี้
 - 3.1.0: `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่ง และนับ verify ที่รัน
   หลัง `cd`, wrapper หรือ assignment จึงใส่ได้ทั้ง tier เร็วและ tier เต็ม
   strict verify ที่ timeout จะบอกว่า timeout ส่วนใน Agent Bus beta
@@ -157,7 +162,7 @@ bash docs/assets/statusline-demo.sh   # hook driver กับ statusline ตั�
 bash docs/assets/relay-demo.sh        # การส่งต่องานข้าม session
 ```
 
-## ภาพรวม skill ทั้ง 13 ตัว
+## ภาพรวม skill ทั้ง 14 ตัว
 
 เรียกใช้ `ready` ก่อนหนึ่งครั้ง (`/ready` สำหรับ agent ที่ใช้ slash และ `$ready`
 ใน Codex) ที่เหลือใช้เมื่อถึงจังหวะของมัน
@@ -171,6 +176,7 @@ bash docs/assets/relay-demo.sh        # การส่งต่องานข�
 | บั๊กที่มองรอบแรกไม่ออก | `/debug` | Reproduction, hypothesis ledger, regression test |
 | รู้ revision ดีและเสีย | `/bisect` | หา first bad commit ใน worktree ชั่วคราว |
 | ก่อนบอกว่าเสร็จ | `/done` | Full verify, skeptic review และรายงาน scope |
+| งานผ่าน verify แล้วต้องส่งออก | `/ship` | Preflight แล้ว commit, push และ deploy ตาม `.ship.json` โดย production รอคำยืนยัน |
 | ต้องส่งงานไปที่อื่น | `/lucia-relay` | State แบบ JSON + Markdown พร้อมตรวจ drift |
 | มีงานจาก agent อื่นรออยู่ในคิว (beta) | `/lucia-bus` | ลงทะเบียน อ่าน inbox claim ทำงาน และส่งผลผ่าน Agent Bus ในเครื่อง ([วิธีตั้งค่าและ demo](docs/agent-bus.md)) |
 | อยากให้ agent สอง session คุยกัน (beta) | `/lucia-chat` | บอกว่าใครรออะไร เปิดหนึ่งหน้าต่างต่อ agent และเปิดหน้าต่างดูบทสนทนาได้ถ้าต้องการ |
@@ -182,6 +188,16 @@ bash docs/assets/relay-demo.sh        # การส่งต่องานข�
 เฉพาะ invocation นั้น ไม่เขียน config และหลักฐานทางเทคนิคจะใช้ภาษาตรงเสมอ
 ผู้ใช้ plugin เรียก `/luciazero:imouto-mode focus`; ผู้ใช้ Codex เรียก
 `$imouto-mode focus`
+
+`/ship` (ยังไม่ release) หยุดเมื่อ preflight บล็อก ได้แก่ HEAD แบบ detached หรือมี
+merge, rebase หรืองานแบบเดียวกันค้างอยู่, branch ตามหลัง remote, branch ที่ target
+ไม่อนุญาต, secret ที่ stage ไว้หรืออยู่ใน commit ที่ยังไม่ push หรือ commit ที่ยังไม่
+push ซึ่งใช้ email อื่นจากที่ `.ship.json` กำหนด ถ้าไม่มี `.ship.json` จะ commit และ
+push เท่านั้น จะ deploy ก็ต่อเมื่อสั่ง `/ship` เฉย ๆ สั่งให้ deploy หรือระบุชื่อ target
+ส่วน target production จะรันหลังได้คำยืนยันหรือเมื่อระบุชื่อ (`/ship prod`) และ
+`.ship.json` ที่ใหม่ ถูกแก้ หรือถูก git ignore จะแสดงคำสั่งให้ดูก่อนรันทุกครั้ง ไม่
+force-push และไม่ pull หรือ rebase เองถ้าไม่ได้สั่ง ผู้ใช้ plugin เรียก
+`/luciazero:ship`; ผู้ใช้ Codex เรียก `$ship`
 
 Diff เสี่ยงจะผ่าน `lucia-reviewer` แบบอ่านอย่างเดียวใน focus `security`, `contract`
 หรือ `general` ถ้าเสี่ยงทั้ง security และ contract จะตรวจรอบเดียวโดยระบุทั้งสอง
@@ -284,7 +300,7 @@ production, การใช้เงิน, force-push, การเปลี่
 Luciazero รองรับ Claude Code, Codex CLI และ agent ที่ใช้ skill ได้ แต่ละช่องทาง
 ได้ส่วนของ pack ไม่เท่ากัน:
 
-| ช่องทาง | Doctrine | skill ทั้ง 13 ตัว | `lucia-reviewer` | Hook + statusline |
+| ช่องทาง | Doctrine | skill ทั้ง 14 ตัว | `lucia-reviewer` | Hook + statusline |
 |---|:---:|:---:|:---:|:---:|
 | Claude Code plugin | ✓ | ✓ | ✓ | เฉพาะ hook |
 | Classic, Claude Code | ✓ | ✓ | ✓ | เมื่อใช้ `--with-hooks` |
@@ -314,7 +330,7 @@ Luciazero รองรับ Claude Code, Codex CLI และ agent ที่ใ
 npx skills add ohm41321/luciazero
 ```
 
-ช่องทางนี้ติดตั้งเฉพาะ skill 13 ตัว ไม่มี doctrine, `lucia-reviewer` หรือ hook
+ช่องทางนี้ติดตั้งเฉพาะ skill 14 ตัว ไม่มี doctrine, `lucia-reviewer` หรือ hook
 
 </details>
 
@@ -326,7 +342,7 @@ codex plugin marketplace add ohm41321/luciazero
 codex plugin add luciazero@luciazero
 ```
 
-ได้ doctrine, skill ทั้ง 13 ตัว และ hook ติดตาม verify แต่ไม่มี `lucia-reviewer`
+ได้ doctrine, skill ทั้ง 14 ตัว และ hook ติดตาม verify แต่ไม่มี `lucia-reviewer`
 หรือ statusline Codex บอก hook ว่าคำสั่งพิมพ์อะไรออกมา แต่ไม่บอกว่าผ่านหรือไม่
 ใต้ Codex รอบ verify จึงนับว่ารันแล้ว ไม่เคยนับว่าเขียว ไม่มี nudge ตอนแดง และ
 strict gate จะรันคำสั่งของมันตอน stop แทนการเชื่อรอบก่อนหน้า ให้เลือก plugin นี้
@@ -471,7 +487,7 @@ pilot มีเพียง 1 run ต่อ arm ต่อ task ดู [ผลเ
 
 | ต้องมี | ใช้กับ |
 |---|---|
-| Node.js 18+ | CLI, discipline report, hook และ status line รวมถึง helper ที่ `/ready`, `/done` และ `/bisect` เรียก (`node <skill-dir>/scripts/*.cjs`; ชื่อ `.sh` เดิมเป็น wrapper ที่ต้องใช้ Node เช่นกัน) |
+| Node.js 18+ | CLI, discipline report, hook และ status line รวมถึง helper ที่ `/ready`, `/done`, `/bisect` และ `/ship` เรียก (`node <skill-dir>/scripts/*.cjs`; ชื่อ `.sh` เดิมเป็น wrapper ที่ต้องใช้ Node เช่นกัน) |
 | Bash | classic installer บน macOS และ Linux |
 | Claude Code 2.1.139+ | hook ซึ่งต่อแบบ exec form (`install.sh --with-hooks` ปฏิเสธ Node ที่เก่ากว่า 18) |
 | Python 3.9+ | Lucia Relay: `python3 <skill-dir>/scripts/relay.py` หรือ `python` / `py -3` บน Windows |

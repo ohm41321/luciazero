@@ -643,6 +643,7 @@ function claudeStatus(dir) {
   check(isExecutable(j(dir, "skills", "ready", "scripts", "detect.cjs")), "detect.cjs executable");
   check(isExecutable(j(dir, "skills", "done", "scripts", "revert-probe.cjs")), "revert-probe.cjs executable");
   check(isExecutable(j(dir, "skills", "bisect", "scripts", "safe-bisect.cjs")), "safe-bisect.cjs executable");
+  check(isExecutable(j(dir, "skills", "ship", "scripts", "preflight.cjs")), "preflight.cjs executable");
   check(isExecutable(j(dir, "skills", "ready", "scripts", "detect.sh")), "detect.sh executable");
   check(isExecutable(j(dir, "skills", "done", "scripts", "revert-probe.sh")), "revert-probe.sh executable");
   check(isExecutable(j(dir, "skills", "bisect", "scripts", "safe-bisect.sh")), "safe-bisect.sh executable");

@@ -16,6 +16,7 @@ const { ROOT, WINDOWS, sandbox } = require("./sandbox.js");
 const DETECT = path.join(ROOT, "skills", "ready", "scripts", "detect.cjs");
 const PROBE = path.join(ROOT, "skills", "done", "scripts", "revert-probe.cjs");
 const BISECT = path.join(ROOT, "skills", "bisect", "scripts", "safe-bisect.cjs");
+const SHIP = path.join(ROOT, "skills", "ship", "scripts", "preflight.cjs");
 
 function box(t) {
   const b = sandbox(t);
@@ -416,6 +417,303 @@ test("safe-bisect refuses zero samples however it is written", (t) => {
   assert.strictEqual(worktrees(b, h.dir), 1, "a worktree was left behind");
 });
 
+// A bare remote and a clone of it on main, one commit pushed, as ship finds a
+// repository it is asked to ship from.
+const SHIP_CONFIG = {
+  verify: "node -e 0",
+  targets: {
+    prod: { command: "node deploy.js", branches: ["main"], check: "node check.js", rollback: "node rollback.js" },
+    preview: { command: "node preview.js", branches: ["*"], production: false },
+  },
+};
+function shipped(b, files = { ".ship.json": `${JSON.stringify(SHIP_CONFIG, null, 2)}\n` }) {
+  const remote = path.join(b.box, "remote.git");
+  git(b.env, b.box, "init", "-q", "--bare", remote);
+  const dir = path.join(b.box, "work");
+  git(b.env, b.box, "clone", "-q", remote, dir);
+  git(b.env, dir, "symbolic-ref", "HEAD", "refs/heads/main");
+  git(b.env, dir, "config", "user.email", "t@example.invalid");
+  write(dir, { "README.md": "x\n", ...files });
+  git(b.env, dir, "add", "-A");
+  git(b.env, dir, "commit", "-qm", "first");
+  git(b.env, dir, "push", "-q", "-u", "origin", "main");
+  return { remote, dir };
+}
+// Someone else pushes to main from a clone of their own.
+function pushFromElsewhere(b, remote, name) {
+  const other = path.join(b.box, `other-${name}`);
+  git(b.env, b.box, "clone", "-q", "-b", "main", remote, other);
+  write(other, { [name]: "theirs\n" });
+  git(b.env, other, "add", "-A");
+  git(b.env, other, "-c", "user.email=o@example.invalid", "commit", "-qm", `their ${name}`);
+  git(b.env, other, "push", "-q", "origin", "main");
+}
+
+test("ship preflight passes a clean pushed main, asks for production only, and names check and rollback", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+  let r = run(b.env, dir, [SHIP, "prod"]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^ok +branch: main$/m);
+  assert.match(r.out, /^ok +upstream: 0 ahead of origin\/main, 0 behind$/m);
+  assert.match(r.out, /^ok +target prod: node deploy\.js$/m);
+  assert.match(r.out, /^confirm +target prod: production: ask before running, unless the user named "prod"/m);
+  assert.match(r.out, /^ok +check prod: node check\.js$/m);
+  assert.match(r.out, /^info +rollback prod: node rollback\.js \(run only when the user asks\)$/m);
+  assert.match(r.out, /^ok +verify: node -e 0 \(from \.ship\.json\)$/m);
+  assert.match(r.out, /^info +changes: nothing to commit or push$/m);
+  assert.match(r.out, /^result: 0 block, 0 warn$/m, "a pushed, unchanged config was flagged");
+
+  r = run(b.env, dir, [SHIP, "--deploy", "prod"]);
+  assert.strictEqual(r.status, 0, r.out);
+
+  r = run(b.env, dir, [SHIP, "preview"]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /^confirm/m, "a target marked not production asked for confirmation");
+  assert.match(r.out, /^warn +check preview: none; report the deploy as unchecked/m);
+
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^info +targets: prod \(production, allowed on main\); preview \(not production, allowed on main\)$/m);
+
+  // no config: commit and push only, and any target is refused
+  fs.rmSync(path.join(dir, ".ship.json"));
+  git(b.env, dir, "commit", "-qam", "drop config");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^info +config: no \.ship\.json: commit and push only/m);
+  r = run(b.env, dir, [SHIP, "prod"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +target prod: needs a valid \.ship\.json$/m);
+});
+
+test("ship preflight blocks a wrong branch, a staged or committed secret, a branch behind, and an unknown target", (t) => {
+  const b = box(t);
+  const { remote, dir } = shipped(b);
+
+  git(b.env, dir, "checkout", "-q", "-b", "feat");
+  let r = run(b.env, dir, [SHIP, "prod"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +target prod: feat may not deploy \(allowed: main\)$/m);
+  assert.match(r.out, /^info +upstream: new branch on origin; push with: git push -u origin feat$/m);
+  assert.doesNotMatch(r.out, /^warn +config/m, "a config the remote already has was flagged on a new branch");
+  r = run(b.env, dir, [SHIP, "preview"]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^ok +target preview: node preview\.js$/m, "a [\"*\"] target refused a feature branch");
+  git(b.env, dir, "checkout", "-q", "main");
+
+  r = run(b.env, dir, [SHIP, "staging"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +target staging: not in \.ship\.json \(targets: prod, preview\)$/m);
+  r = run(b.env, dir, [SHIP, "constructor"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +target constructor: not in \.ship\.json/m, "a name from Object's prototype passed as a target");
+
+  write(dir, { ".env": "TOKEN=1\n", ".env.local": "TOKEN=2\n", ".env.example": "TOKEN=\n", "app.js": "1\n" });
+  git(b.env, dir, "add", ".env", "app.js");
+  fs.closeSync(fs.openSync(path.join(dir, "render.mp4"), "w"));
+  fs.truncateSync(path.join(dir, "render.mp4"), 60 * 1024 * 1024);
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +secret: \.env is staged and looks like a secret; unstage it: git restore --staged -- \.env$/m);
+  assert.match(r.out, /^warn +secret: \.env\.local looks like a secret; never stage it/m);
+  assert.doesNotMatch(r.out, /\.env\.example/, "an example env file was taken for a secret");
+  assert.match(r.out, /^warn +large: render\.mp4 is 60 MiB/m);
+  assert.match(r.out, /^ok +changes: 5 path\(s\): 2 staged, 0 unstaged, 3 untracked$/m);
+  git(b.env, dir, "reset", "-q");
+  fs.rmSync(path.join(dir, "render.mp4"));
+
+  // a secret already committed is still caught before the push sends it
+  write(dir, { "keys/id_ed25519": "PRIVATE\n" });
+  git(b.env, dir, "add", "keys/id_ed25519");
+  git(b.env, dir, "commit", "-qm", "oops");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  // the path is captured, not written after "secret:", so scanners do not
+  // read the assertion as a credential assignment
+  const committed = r.out.match(/^block +secret: (\S+) looks like a secret and is in a commit not yet on origin; ask the user/m);
+  assert.ok(committed, r.out);
+  assert.strictEqual(committed[1], "keys/id_ed25519");
+  git(b.env, dir, "reset", "-q", "--hard", "origin/main");
+
+  pushFromElsewhere(b, remote, "theirs.txt");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +upstream: 1 behind origin\/main; pull or rebase first \(ask the user\), then rerun$/m);
+});
+
+test("ship preflight --deploy refuses a dirty tree and an unpushed commit, and passes once pushed", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+  write(dir, { "app.js": "2\n" });
+  let r = run(b.env, dir, [SHIP, "--deploy", "prod"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +deploy: the tree has uncommitted changes; deploy only a pushed commit$/m);
+  r = run(b.env, dir, [SHIP, "prod"]);
+  assert.strictEqual(r.status, 0, `the first run blocked on work it is about to commit: ${r.out}`);
+
+  git(b.env, dir, "add", "-A");
+  git(b.env, dir, "commit", "-qm", "app");
+  r = run(b.env, dir, [SHIP, "--deploy", "prod"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +deploy: 1 commit\(s\) not on origin; push first$/m);
+
+  git(b.env, dir, "push", "-q");
+  r = run(b.env, dir, [SHIP, "--deploy", "prod"]);
+  assert.strictEqual(r.status, 0, r.out);
+});
+
+test("ship preflight flags a config this ship adds or edits, and blocks one it cannot read", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+  const config = path.join(dir, ".ship.json");
+  const edited = { ...SHIP_CONFIG, targets: { ...SHIP_CONFIG.targets, prod: { ...SHIP_CONFIG.targets.prod, command: "node other.js" } } };
+  fs.writeFileSync(config, JSON.stringify(edited));
+  let r = run(b.env, dir, [SHIP, "prod"]);
+  assert.match(r.out, /^warn +config: \.ship\.json is new or changed in work not yet on origin; show its commands to the user and confirm/m);
+  git(b.env, dir, "commit", "-qam", "edit config");
+  r = run(b.env, dir, [SHIP, "prod"]);
+  assert.match(r.out, /^warn +config: \.ship\.json is new or changed in work not yet on origin/m, "a committed, unpushed config edit passed unflagged");
+
+  fs.writeFileSync(config, "{ not json");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +config: \.ship\.json is not valid JSON/m);
+
+  fs.writeFileSync(config, JSON.stringify({ targets: { prod: { command: "", branches: "main", production: "yes", hook: 1 } }, extra: 1 }));
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +config: targets\.prod\.command must be a non-empty string$/m);
+  assert.match(r.out, /^block +config: targets\.prod\.branches must be a non-empty list/m);
+  assert.match(r.out, /^block +config: targets\.prod\.production must be true or false$/m);
+  assert.match(r.out, /^warn +config: targets\.prod: unknown key "hook"/m);
+  assert.match(r.out, /^warn +config: unknown key "extra"/m);
+});
+
+test("ship preflight checks identity, remote, operations in progress, detached HEAD and where it runs", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+  const config = path.join(dir, ".ship.json");
+  fs.writeFileSync(config, JSON.stringify({ ...SHIP_CONFIG, commit_email: "1+me@users.noreply.github.com" }));
+  let r = run(b.env, dir, [SHIP]);
+  assert.match(r.out, /^warn +identity: commits would use t@example\.invalid; commit with: git -c user\.email=1\+me@users\.noreply\.github\.com -c author/m);
+  git(b.env, dir, "checkout", "-q", "--", ".ship.json");
+
+  // no address anywhere, and git told not to guess one
+  const bare = { ...b.env };
+  for (const key of ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL", "EMAIL"]) delete bare[key];
+  git(b.env, dir, "config", "--unset", "user.email");
+  git(b.env, dir, "config", "user.useConfigOnly", "true");
+  r = run(bare, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +identity: git has no author email/m);
+  git(b.env, dir, "config", "user.email", "t@example.invalid");
+
+  const head = git(b.env, dir, "rev-parse", "HEAD");
+  fs.writeFileSync(path.join(dir, ".git", "MERGE_HEAD"), `${head}\n`);
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +operation: merge in progress; finish or abort it first$/m);
+  fs.rmSync(path.join(dir, ".git", "MERGE_HEAD"));
+
+  git(b.env, dir, "checkout", "-q", "--detach");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +branch: detached HEAD; check out a branch first$/m);
+  git(b.env, dir, "checkout", "-q", "main");
+
+  // run from an untracked folder: the repository found may not be the one meant
+  write(dir, { "scratch/notes.txt": "x\n" });
+  r = run(b.env, path.join(dir, "scratch"), [SHIP]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^warn +repo: nothing under .*scratch is tracked: .* may be an unrelated parent repository$/m);
+  fs.rmSync(path.join(dir, "scratch"), { recursive: true });
+
+  git(b.env, dir, "remote", "remove", "origin");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +remote: no remote "origin"; add it, or set "remote" in \.ship\.json$/m);
+
+  r = run(b.env, b.box, [SHIP]);
+  assert.strictEqual(r.status, 2, r.out);
+  assert.match(r.out, /not inside a git work tree/);
+  for (const args of [["--deploy"], ["a", "b"], ["--nope"]]) {
+    r = run(b.env, dir, [SHIP, ...args]);
+    assert.strictEqual(r.status, 2, `${args.join(" ")}: ${r.out}`);
+  }
+});
+
+// Cases an adversarial review reproduced against the first version.
+test("ship preflight reads quoted paths, counts commits the remote lacks, and holds the project's commit email", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+
+  // git quotes non-ASCII paths unless told not to; a quoted name hid both secrets
+  write(dir, { "งาน/.env": "TOKEN=1\n", "ключ.pem": "PRIVATE\n" });
+  git(b.env, dir, "add", "-A");
+  git(b.env, dir, "commit", "-qm", "secrets under non-ASCII names");
+  let r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +secret: งาน\/\.env looks like a secret and is in a commit not yet on origin/m);
+  assert.match(r.out, /^block +secret: ключ\.pem looks like a secret and is in a commit not yet on origin/m);
+  git(b.env, dir, "reset", "-q", "--hard", "origin/main");
+
+  // a branch that tracks a local branch has nothing on the remote to be ahead of
+  git(b.env, dir, "checkout", "-q", "-b", "local-track", "--track", "main");
+  write(dir, { "a.txt": "1\n" });
+  git(b.env, dir, "add", "-A");
+  git(b.env, dir, "commit", "-qm", "a");
+  r = run(b.env, dir, [SHIP, "--deploy", "preview"]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^block +deploy: 1 commit\(s\) not on origin; push first$/m);
+  assert.doesNotMatch(r.out, /nothing to commit or push/);
+  assert.match(r.out, /^info +upstream: new branch on origin; push with: git push -u origin local-track$/m, "a local branch was taken for the upstream");
+
+  // pushed to its own branch while tracking main: on the remote, so it may deploy
+  git(b.env, dir, "checkout", "-q", "-b", "pushed-elsewhere", "origin/main");
+  write(dir, { "b.txt": "1\n" });
+  git(b.env, dir, "add", "-A");
+  git(b.env, dir, "commit", "-qm", "b");
+  git(b.env, dir, "push", "-q", "origin", "pushed-elsewhere");
+  r = run(b.env, dir, [SHIP, "--deploy", "preview"]);
+  assert.strictEqual(r.status, 0, r.out);
+  git(b.env, dir, "checkout", "-q", "main");
+
+  // -c user.email loses to author.email and to GIT_AUTHOR_EMAIL
+  const wanted = "1+me@users.noreply.github.com";
+  fs.writeFileSync(path.join(dir, ".ship.json"), JSON.stringify({ ...SHIP_CONFIG, commit_email: wanted }));
+  git(b.env, dir, "commit", "-qam", "commit_email");
+  r = run(b.env, dir, [SHIP]);
+  assert.strictEqual(r.status, 1, r.out);
+  assert.match(r.out, /^warn +identity: commits would use t@example\.invalid; commit with: git -c user\.email=1\+me@users\.noreply\.github\.com -c author\.email=1\+me@users\.noreply\.github\.com -c committer\.email=1\+me@users\.noreply\.github\.com commit$/m);
+  assert.match(r.out, /^warn +identity: GIT_AUTHOR_EMAIL, GIT_COMMITTER_EMAIL set in the environment override every -c; unset them for the commit$/m);
+  assert.match(r.out, /^block +identity: commit [0-9a-f]+ is by t@example\.invalid \/ t@example\.invalid, not 1\+me@users\.noreply\.github\.com; amend it before pushing \(ask the user\)$/m);
+
+  // following the advice clears it
+  const clean = { ...b.env };
+  for (const key of ["GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"]) delete clean[key];
+  git(clean, dir, "config", "author.email", "personal@example.invalid");
+  git(clean, dir, "-c", `user.email=${wanted}`, "-c", `author.email=${wanted}`, "-c", `committer.email=${wanted}`,
+    "commit", "-q", "--amend", "--no-edit", "--reset-author");
+  r = run(clean, dir, [SHIP]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /^block +identity/m);
+  git(clean, dir, "config", "--unset", "author.email");
+});
+
+test("ship preflight treats a .ship.json git ignores as unreviewed", (t) => {
+  const b = box(t);
+  const { dir } = shipped(b);
+  git(b.env, dir, "rm", "-q", "--cached", ".ship.json");
+  write(dir, { ".gitignore": ".ship.json\n" });
+  git(b.env, dir, "add", ".gitignore");
+  git(b.env, dir, "commit", "-qm", "keep the config local");
+  git(b.env, dir, "push", "-q");
+  const r = run(b.env, dir, [SHIP, "preview"]);
+  assert.strictEqual(r.status, 0, r.out);
+  assert.match(r.out, /^warn +config: \.ship\.json is ignored by git, so no commit records what it runs; show its commands to the user and confirm before running any$/m);
+});
+
 // Windows looks for a bare command name in the working directory before PATH.
 // Each helper works inside the repository it is given, so a git.exe there
 // must never run: here it is a copy of node that, run as `git rev-parse ...`,
@@ -455,6 +753,12 @@ test("on Windows, no helper runs a git.exe found in the repository", { skip: !WI
   assert.ok(!fs.existsSync(bisectMark), "safe-bisect ran the repository's git.exe");
   assert.strictEqual(r.status, 0, r.out);
   assert.match(r.out, new RegExp(`^FIRST_BAD ${h.first}$`, "m"));
+
+  const s = shipped(b);
+  const shipMark = poison(s.dir);
+  const preflight = run(b.env, s.dir, [SHIP]);
+  assert.ok(!fs.existsSync(shipMark), "ship preflight ran the repository's git.exe");
+  assert.match(preflight.out, /^ok +branch: main$/m, preflight.out);
 });
 
 test("on Windows, safe-bisect runs a .cmd criterion by path and from PATH with its arguments intact", { skip: !WINDOWS && "Windows only: a .cmd runs through cmd.exe" }, (t) => {

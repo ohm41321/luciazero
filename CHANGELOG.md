@@ -7,6 +7,26 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`/ship`** commits, pushes and deploys verified work in one request.
+  Its helper, `node <skill-dir>/scripts/preflight.cjs [--deploy] [target]`,
+  checks the repository first and exits 1 on anything that must not ship: a
+  detached HEAD, a merge or rebase in progress, a branch behind its
+  upstream, a secret-looking file that is staged or sits in a commit the
+  remote does not have yet (non-ASCII names included), a missing author
+  email, a commit not by the project's `commit_email`, or a target this
+  branch may not deploy. It warns about an untracked folder inside an
+  unrelated parent repository, files of 50 MiB or more, and an author
+  address other than `commit_email`, printing the `-c` flags that set it.
+  Each project's deploy targets live in `.ship.json` (command, allowed
+  branches, check, rollback). It deploys only when asked to; "commit and
+  push" stops after the push. A target is production unless it says
+  otherwise, and production runs only after the user confirms it or names
+  it. A `.ship.json` the ship adds, edits, or keeps out of git is shown to
+  the user before any of its commands run. Just before deploying,
+  `--deploy` requires a clean tree and a commit the remote already has.
+
 ## [3.1.0] - 2026-11-12
 
 ### Added

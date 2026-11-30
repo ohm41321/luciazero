@@ -47,6 +47,21 @@
   full tier's install gate then fails with `gate5: no ref v2.4.3 in the
   clone`. To benchmark on another host, bundle `--tags` too, or fetch them
   (2026-11-25).
+- Adding a skill reaches past `skills/catalog.txt`: its prompt contract and
+  approved description in `scripts/check-skill-prompts.py` (descriptions
+  stay under 40 words), the skill count that the packaging gate and
+  `scripts/check-site.py` read (the manifests, both READMEs, both site pages,
+  `docs/publishing.md`), and a bundled helper's path in the install checks
+  (`install.sh`, `bin/lib/installer.js`, `tests/gates/install.sh`,
+  `tests/gates/codex-install.sh`, the packaging payload list). A helper must
+  be executable on disk, or `agentd/tests/test_docs.py` fails the full tier
+  only (2026-11-30, `/ship`).
+- GitGuardian scans every PR commit. It reads a test line that writes a path
+  right after `secret:` (`secret: keys\/id_ed25519`) as a Generic High
+  Entropy Secret. Capture the path with a regex group and compare it on its
+  own line. A later commit does not clear the finding on the earlier one,
+  so the owner marks it as a false positive in the dashboard (2026-11-30,
+  PR #34).
 - Preserve the test suite's environment sanitation and service-root guard:
   uninstall fixtures must never resolve services under the real home directory.
 - Bash 3.2 can return zero on a syntax error in a sourced gate. Keep the

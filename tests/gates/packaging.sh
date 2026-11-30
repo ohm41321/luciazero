@@ -66,10 +66,10 @@ SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
 grep -q '^FAIL: index.html: canonical must be exactly' <<<"${SITE_OUT}" \
   || fail "site check failed the canonical fixture for another reason: ${SITE_OUT}"
 # The count a search result shows is the meta description's, not the body's.
-sed '/name="description"/s/13 skills/12 skills/' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
+sed '/name="description"/s/14 skills/13 skills/' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
 SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
   && fail "site check accepted a stale skill count in the meta description"
-grep -q "^FAIL: index.html: states \['12', '13'\] skills" <<<"${SITE_OUT}" \
+grep -q "^FAIL: index.html: states \['13', '14'\] skills" <<<"${SITE_OUT}" \
   || fail "site check failed the skill-count fixture for another reason: ${SITE_OUT}"
 # Search Console re-reads its verification tag; a deploy without it unverifies the site.
 sed '/name="google-site-verification"/d' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
@@ -295,10 +295,10 @@ assert sorted(agents) == actual_agents, f"agent catalog drift: {agents} != {actu
 plugin_agents = sorted(os.path.splitext(name)[0] for name in os.listdir(os.path.join(root, "agents"))
                        if name.endswith(".md"))
 assert plugin_agents == actual_agents, f"plugin agents/ drift: {plugin_agents} != {actual_agents}"
-assert len(skills) == 13, f"expected 13 cataloged skills, found {len(skills)}"
+assert len(skills) == 14, f"expected 14 cataloged skills, found {len(skills)}"
 assert aliases == [], f"unexpected compatibility aliases: {aliases}"
 for metadata in ("package.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"):
-    assert "13 skills" in open(os.path.join(root, metadata)).read(), f"{metadata} skill count drift"
+    assert "14 skills" in open(os.path.join(root, metadata)).read(), f"{metadata} skill count drift"
 for readme in ("README.md", "README.th.md"):
     # a translation that keeps the old count is worse than no translation:
     # README.th.md read "skill 12 ตัว" for a whole release after lucia-chat landed
@@ -311,7 +311,7 @@ for readme in ("README.md", "README.th.md"):
                     "luciazero global-uninstall"):
         assert command in text, f"{readme} lost the persistent CLI command: {command}"
 publishing = open(os.path.join(root, "docs/publishing.md")).read()
-assert "carries the 13 skills" in publishing, "publishing channel skill count drift"
+assert "carries the 14 skills" in publishing, "publishing channel skill count drift"
 release_workflow = open(os.path.join(root, ".github/workflows/release.yml")).read()
 gate = release_workflow.find("- name: Validate release versions")
 publish = release_workflow.find("- name: Publish GitHub Release")
@@ -399,7 +399,7 @@ assert "CHANGELOG.md" not in paths, "changelog leaked into staged npm package"
 for required in ("bin/luciazero.js", "bin/global.js", "bin/luciazero-agentd", "bin/luciazero-agentd.cmd", "bin/lib/installer.js",
                  "bin/lib/settings-wiring.js", "install.sh", "install-codex.sh", "claude/luciazero.md",
                  "skills/ready/scripts/detect.cjs", "skills/done/scripts/revert-probe.cjs",
-                 "skills/bisect/scripts/safe-bisect.cjs"):
+                 "skills/bisect/scripts/safe-bisect.cjs", "skills/ship/scripts/preflight.cjs"):
     assert required in paths, f"staged npm package lost {required}"
 ' || { rm -rf "${NP_STAGE}" "${NP_CACHE}"; fail "staged npm payload contract failed"; }
   NP_VERSION="$(node -p "require('${NP_DIR}/package.json').version")"

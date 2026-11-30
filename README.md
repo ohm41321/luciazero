@@ -50,7 +50,7 @@ runtime.
 | **Hand&nbsp;off** | `/lucia-relay` carries evidence, the next action and negative knowledge to another session, agent or machine. |
 
 <p align="center">
-  <strong>13 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
+  <strong>14 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
 </p>
 <p align="center"><sub>Relay 6/6 is a mechanical protocol check; behavioral results are reported separately.</sub></p>
 
@@ -172,6 +172,7 @@ rest activate when their moment arrives.
 | A bug survives the first look | `/debug` | Reproduction, hypothesis ledger, regression test |
 | Good and bad revisions are known | `/bisect` | Finds the first bad commit in a temporary worktree |
 | Before claiming completion | `/done` | Full verify, skeptic review, scope report |
+| Verified work must go out | `/ship` | Preflight, commit, push, and deploy from `.ship.json`; production waits for a yes |
 | Work must move elsewhere | `/lucia-relay` | Portable JSON + Markdown state with drift inspection |
 | Another agent's work is queued for you (beta) | `/lucia-bus` | Register, read the inbox, claim, work, publish the result through the local Agent Bus ([setup and demo](docs/agent-bus.md)) |
 | Want two agent sessions talking (beta) | `/lucia-chat` | Shows what is waiting, opens one window per agent, and optionally watches the conversation |
@@ -290,7 +291,7 @@ as you. The project trust boundary is in
 Luciazero supports Claude Code, Codex CLI, and compatible agents. Each path
 carries a different part of the pack:
 
-| Path | Doctrine | 13 skills | `lucia-reviewer` | Hooks + statusline |
+| Path | Doctrine | 14 skills | `lucia-reviewer` | Hooks + statusline |
 |---|:---:|:---:|:---:|:---:|
 | Claude Code plugin | ✓ | ✓ | ✓ | hooks only |
 | Classic, Claude Code | ✓ | ✓ | ✓ | with `--with-hooks` |
@@ -321,7 +322,7 @@ cannot set one.
 npx skills add ohm41321/luciazero
 ```
 
-This installs the 13 skills: no doctrine, `lucia-reviewer`, or hooks.
+This installs the 14 skills: no doctrine, `lucia-reviewer`, or hooks.
 
 </details>
 
@@ -333,7 +334,7 @@ codex plugin marketplace add ohm41321/luciazero
 codex plugin add luciazero@luciazero
 ```
 
-This carries the doctrine, the 13 skills and the verify-tracking hooks, but not
+This carries the doctrine, the 14 skills and the verify-tracking hooks, but not
 `lucia-reviewer` or a statusline. Codex tells a hook what a command printed but
 not whether it passed, so under Codex a verify run counts as run, never as
 green, there is no red nudge, and a strict gate runs its command at stop
@@ -483,7 +484,7 @@ only one run per arm per task. See the [full benchmark](https://github.com/ohm41
 
 | You need | For |
 |---|---|
-| Node.js 18+ | The CLI, the discipline report, the hooks and status line, and the helpers `/ready`, `/done` and `/bisect` run (`node <skill-dir>/scripts/*.cjs`; the old `.sh` names are wrappers that need Node too) |
+| Node.js 18+ | The CLI, the discipline report, the hooks and status line, and the helpers `/ready`, `/done`, `/bisect` and `/ship` run (`node <skill-dir>/scripts/*.cjs`; the old `.sh` names are wrappers that need Node too) |
 | Bash | The classic installers on macOS and Linux |
 | Claude Code 2.1.139+ | The hooks, which are wired in exec form (`install.sh --with-hooks` refuses a Node older than 18) |
 | Python 3.9+ | Lucia Relay: `python3 <skill-dir>/scripts/relay.py`, or `python` / `py -3` on Windows |

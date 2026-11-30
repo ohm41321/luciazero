@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ship"
+  short_description: "Commit, push and deploy with preflight checks"
+  default_prompt: "Use $ship to commit, push, and deploy this verified work."

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Luciazero — ให้ coding agent พิสูจน์งานก่อนบอกว่าเสร็จ</title>
-<meta name="description" content="Luciazero ให้ Claude Code และ Codex CLI พิสูจน์งานด้วยคำสั่งจริง: ลูป วางแผน → แก้ → ตรวจ → แก้ซ้ำ, skill 13 ตัว, reviewer ตามความเสี่ยง และ hook แบบ fail-open">
+<meta name="description" content="Luciazero ให้ Claude Code และ Codex CLI พิสูจน์งานด้วยคำสั่งจริง: ลูป วางแผน → แก้ → ตรวจ → แก้ซ้ำ, skill 14 ตัว, reviewer ตามความเสี่ยง และ hook แบบ fail-open">
 <link rel="canonical" href="https://ohm41321.github.io/luciazero/th/">
 <link rel="alternate" hreflang="en" href="https://ohm41321.github.io/luciazero/">
 <link rel="alternate" hreflang="th" href="https://ohm41321.github.io/luciazero/th/">
@@ -53,7 +53,7 @@
       "@id": "https://ohm41321.github.io/luciazero/#software",
       "name": "Luciazero",
       "url": "https://ohm41321.github.io/luciazero/",
-      "description": "ชั้น verification และ handoff สำหรับ Claude Code, Codex CLI และ runtime ที่ใช้ skill ได้: ลูป วางแผน → แก้ → ตรวจ → แก้ซ้ำ, skill 13 ตัว, reviewer ตามความเสี่ยง และ hook แบบ fail-open",
+      "description": "ชั้น verification และ handoff สำหรับ Claude Code, Codex CLI และ runtime ที่ใช้ skill ได้: ลูป วางแผน → แก้ → ตรวจ → แก้ซ้ำ, skill 14 ตัว, reviewer ตามความเสี่ยง และ hook แบบ fail-open",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Linux, Windows",
       "license": "https://opensource.org/licenses/MIT",
@@ -156,7 +156,7 @@
 
   <section id="skills">
     <div class="wrap">
-      <h2>skill 13 ตัว ใช้ตามจังหวะงาน</h2>
+      <h2>skill 14 ตัว ใช้ตามจังหวะงาน</h2>
       <p class="intro">เรียกใช้ <code>ready</code> ก่อนหนึ่งครั้ง (<code>/ready</code> สำหรับ agent ที่ใช้ slash และ <code>$ready</code> ใน Codex) ที่เหลือใช้เมื่อถึงจังหวะของมัน</p>
       <ul class="rows skills">
         <li><b>เข้า repository</b><code>/ready</code><span>หาหรือสร้างคำสั่ง verify และพิสูจน์ว่าแดงได้</span></li>
@@ -166,6 +166,7 @@
         <li><b>บั๊กที่มองรอบแรกไม่ออก</b><code>/debug</code><span>Reproduction, hypothesis ledger, regression test</span></li>
         <li><b>รู้ revision ดีและเสีย</b><code>/bisect</code><span>หา first bad commit ใน worktree ชั่วคราว</span></li>
         <li><b>ก่อนบอกว่าเสร็จ</b><code>/done</code><span>Full verify, skeptic review และรายงาน scope</span></li>
+        <li><b>งานผ่าน verify แล้วต้องส่งออก</b><code>/ship</code><span>Preflight แล้ว commit, push และ deploy ตาม .ship.json โดย production รอคำยืนยัน</span></li>
         <li><b>ต้องส่งงานไปที่อื่น</b><code>/lucia-relay</code><span>State แบบ JSON + Markdown พร้อมตรวจ drift</span></li>
         <li><b>มีงานจาก agent อื่นรออยู่ในคิว (beta)</b><code>/lucia-bus</code><span>ลงทะเบียน อ่าน inbox claim ทำงาน และส่งผลผ่าน Agent Bus ในเครื่อง</span></li>
         <li><b>อยากให้ agent สอง session คุยกัน (beta)</b><code>/lucia-chat</code><span>บอกว่าใครรออะไร และเปิดหนึ่งหน้าต่างต่อ agent</span></li>

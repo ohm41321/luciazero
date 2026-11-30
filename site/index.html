@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Luciazero — make coding agents prove their work</title>
-<meta name="description" content="Luciazero makes Claude Code and Codex CLI prove their work: a plan → change → verify → fix loop, 13 skills, a risk-routed reviewer, and fail-open hooks.">
+<meta name="description" content="Luciazero makes Claude Code and Codex CLI prove their work: a plan → change → verify → fix loop, 14 skills, a risk-routed reviewer, and fail-open hooks.">
 <meta name="google-site-verification" content="x8tyu1-vwKzB5rgPfZaBlhTilBZp1kTR1LDClMZk46M">
 <link rel="canonical" href="https://ohm41321.github.io/luciazero/">
 <link rel="alternate" hreflang="en" href="https://ohm41321.github.io/luciazero/">
@@ -54,7 +54,7 @@
       "@id": "https://ohm41321.github.io/luciazero/#software",
       "name": "Luciazero",
       "url": "https://ohm41321.github.io/luciazero/",
-      "description": "Verification and handoff layer for Claude Code, Codex CLI, and compatible skill runtimes: a plan → change → verify → fix loop, 13 skills, a risk-routed reviewer, and fail-open hooks.",
+      "description": "Verification and handoff layer for Claude Code, Codex CLI, and compatible skill runtimes: a plan → change → verify → fix loop, 14 skills, a risk-routed reviewer, and fail-open hooks.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Linux, Windows",
       "license": "https://opensource.org/licenses/MIT",
@@ -157,7 +157,7 @@
 
   <section id="skills">
     <div class="wrap">
-      <h2>13 skills, each for one moment</h2>
+      <h2>14 skills, each for one moment</h2>
       <p class="intro">Invoke <code>ready</code> first (<code>/ready</code> for slash-based agents, <code>$ready</code> in Codex). The rest activate when their moment arrives.</p>
       <ul class="rows skills">
         <li><b>Entering a repository</b><code>/ready</code><span>Finds or creates a verify command and proves it can fail</span></li>
@@ -167,6 +167,7 @@
         <li><b>A bug survives the first look</b><code>/debug</code><span>Reproduction, hypothesis ledger, regression test</span></li>
         <li><b>Good and bad revisions are known</b><code>/bisect</code><span>Finds the first bad commit in a temporary worktree</span></li>
         <li><b>Before claiming completion</b><code>/done</code><span>Full verify, skeptic review, scope report</span></li>
+        <li><b>Verified work must go out</b><code>/ship</code><span>Preflight, commit, push, and deploy from .ship.json; production waits for a yes</span></li>
         <li><b>Work must move elsewhere</b><code>/lucia-relay</code><span>Portable JSON + Markdown state with drift inspection</span></li>
         <li><b>Another agent's work is queued for you (beta)</b><code>/lucia-bus</code><span>Register, read the inbox, claim, work, and publish through the local Agent Bus</span></li>
         <li><b>Want two agent sessions talking (beta)</b><code>/lucia-chat</code><span>Shows what is waiting and opens one window per agent</span></li>

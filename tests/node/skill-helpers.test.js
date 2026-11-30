@@ -529,7 +529,11 @@ test("ship preflight blocks a wrong branch, a staged or committed secret, a bran
   git(b.env, dir, "commit", "-qm", "oops");
   r = run(b.env, dir, [SHIP]);
   assert.strictEqual(r.status, 1, r.out);
-  assert.match(r.out, /^block +secret: keys\/id_ed25519 looks like a secret and is in a commit not yet on origin; ask the user/m);
+  // the path is captured, not written after "secret:", so scanners do not
+  // read the assertion as a credential assignment
+  const committed = r.out.match(/^block +secret: (\S+) looks like a secret and is in a commit not yet on origin; ask the user/m);
+  assert.ok(committed, r.out);
+  assert.strictEqual(committed[1], "keys/id_ed25519");
   git(b.env, dir, "reset", "-q", "--hard", "origin/main");
 
   pushFromElsewhere(b, remote, "theirs.txt");

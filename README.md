@@ -54,9 +54,15 @@ runtime.
 </p>
 <p align="center"><sub>Relay 6/6 is a mechanical protocol check; behavioral results are reported separately.</sub></p>
 
-**This checkout is the 3.1.0 tree.** The manifests and the top
-[changelog](CHANGELOG.md) entry agree, and this document describes that source.
+**This checkout is the 3.1.0 tree plus the changes under `[Unreleased]` in
+the [changelog](CHANGELOG.md).** The manifests and the newest released entry
+agree.
 
+- Unreleased: `/ship` commits, pushes and deploys verified work in one
+  request, after a preflight of the repository, branch, working tree,
+  upstream and commit identity. Deploy targets come from a `.ship.json` at
+  the repository root, and a production target waits for a yes. The npm
+  package 3.1.0 does not include it yet.
 - 3.1.0: `LUCIAZERO_VERIFY_CMD` takes one command per line and counts a verify
   run behind a `cd`, a wrapper or an assignment, so the fast and full tiers can
   both be listed. A strict verify command that times out says so. In the
@@ -184,6 +190,17 @@ rest activate when their moment arrives.
 `off`; the mode applies only to that invocation, writes no config, and leaves
 technical evidence plain. Plugin users invoke `/luciazero:imouto-mode focus`;
 Codex users invoke `$imouto-mode focus`.
+
+`/ship` (unreleased) stops when its preflight blocks: a detached HEAD or a
+merge, rebase or similar operation in progress, a branch behind its remote, a
+branch the target does not allow, a secret that is staged or sits in an
+unpushed commit, or an unpushed commit by an email other than the one
+`.ship.json` names. Without a `.ship.json` it commits and pushes only. It
+deploys only when the request is `/ship` alone, asks to deploy, or names a
+target. A production target runs after a yes or when named (`/ship prod`), and
+a `.ship.json` that is new, changed or ignored by git has its commands shown
+before any of them runs. It never force-pushes, and never pulls or rebases
+unasked. Plugin users invoke `/luciazero:ship`; Codex users invoke `$ship`.
 
 Risky diffs also pass through one read-only `lucia-reviewer` with `security`,
 `contract`, or `general` focus. Security and contract risk together get one

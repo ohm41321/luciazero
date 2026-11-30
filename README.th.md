@@ -53,9 +53,14 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 </p>
 <p align="center"><sub>Relay 6/6 เป็นการตรวจ protocol ด้วยเครื่อง ส่วนผลด้านพฤติกรรมรายงานแยกต่างหาก</sub></p>
 
-**checkout นี้คือ tree ของ 3.1.0** manifest กับรายการบนสุดใน
-[changelog](CHANGELOG.md) ตรงกัน และเอกสารนี้อธิบาย source นั้น
+**checkout นี้คือ tree ของ 3.1.0 รวมกับการเปลี่ยนแปลงใต้ `[Unreleased]` ใน
+[changelog](CHANGELOG.md)** manifest กับรายการที่ release ล่าสุดตรงกัน
 
+- ยังไม่ release: `/ship` commit, push และ deploy งานที่ verify แล้วในคำขอเดียว
+  หลัง preflight ตรวจ repository, branch, working tree, upstream และ identity
+  ของ commit โดย target สำหรับ deploy มาจาก `.ship.json` ที่ root ของ
+  repository และ target production รอคำยืนยัน แพ็กเกจ npm 3.1.0 ยังไม่มี
+  skill นี้
 - 3.1.0: `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่ง และนับ verify ที่รัน
   หลัง `cd`, wrapper หรือ assignment จึงใส่ได้ทั้ง tier เร็วและ tier เต็ม
   strict verify ที่ timeout จะบอกว่า timeout ส่วนใน Agent Bus beta
@@ -183,6 +188,16 @@ bash docs/assets/relay-demo.sh        # การส่งต่องานข�
 เฉพาะ invocation นั้น ไม่เขียน config และหลักฐานทางเทคนิคจะใช้ภาษาตรงเสมอ
 ผู้ใช้ plugin เรียก `/luciazero:imouto-mode focus`; ผู้ใช้ Codex เรียก
 `$imouto-mode focus`
+
+`/ship` (ยังไม่ release) หยุดเมื่อ preflight บล็อก ได้แก่ HEAD แบบ detached หรือมี
+merge, rebase หรืองานแบบเดียวกันค้างอยู่, branch ตามหลัง remote, branch ที่ target
+ไม่อนุญาต, secret ที่ stage ไว้หรืออยู่ใน commit ที่ยังไม่ push หรือ commit ที่ยังไม่
+push ซึ่งใช้ email อื่นจากที่ `.ship.json` กำหนด ถ้าไม่มี `.ship.json` จะ commit และ
+push เท่านั้น จะ deploy ก็ต่อเมื่อสั่ง `/ship` เฉย ๆ สั่งให้ deploy หรือระบุชื่อ target
+ส่วน target production จะรันหลังได้คำยืนยันหรือเมื่อระบุชื่อ (`/ship prod`) และ
+`.ship.json` ที่ใหม่ ถูกแก้ หรือถูก git ignore จะแสดงคำสั่งให้ดูก่อนรันทุกครั้ง ไม่
+force-push และไม่ pull หรือ rebase เองถ้าไม่ได้สั่ง ผู้ใช้ plugin เรียก
+`/luciazero:ship`; ผู้ใช้ Codex เรียก `$ship`
 
 Diff เสี่ยงจะผ่าน `lucia-reviewer` แบบอ่านอย่างเดียวใน focus `security`, `contract`
 หรือ `general` ถ้าเสี่ยงทั้ง security และ contract จะตรวจรอบเดียวโดยระบุทั้งสอง

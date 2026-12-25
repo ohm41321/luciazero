@@ -56,6 +56,9 @@
   `tests/gates/codex-install.sh`, the packaging payload list). A helper must
   be executable on disk, or `agentd/tests/test_docs.py` fails the full tier
   only (2026-11-30, `/ship`).
+- When a default skill becomes opt-in, release its managed snapshot even
+  if the user edited the live copy. A later independent install may match
+  the original bytes again (see [the upgrade regression](docs/lessons.md#claude-removed-independent-lucia-bus)).
 - GitGuardian scans every PR commit. It reads a test line that writes a path
   right after `secret:` (`secret: keys\/id_ed25519`) as a Generic High
   Entropy Secret. Capture the path with a regex group and compare it on its

@@ -211,7 +211,7 @@ def scenarios(top):
 
     def existing(box):
         write(cfg(box, "CLAUDE.md"), "# mine\n\nkeep this")
-        write(cfg(box, "skills", "plan", "SKILL.md"), "---\nname: plan\n---\n# someone else's plan\n")
+        write(cfg(box, "skills", "experiment", "SKILL.md"), "---\nname: experiment\n---\n# someone else's experiment\n")
         os.makedirs(os.path.join(box, "outside", "debug"))
         write(os.path.join(box, "outside", "debug", "SKILL.md"), "my debug skill\n")
         os.symlink(os.path.join(box, "outside", "debug"), cfg(box, "skills", "debug"))
@@ -513,8 +513,23 @@ def scenarios(top):
     s.run("codex")
     s.run("codex-uninstall")
 
+    # Mirrors the native Windows fixtures, including upgrade and direct removal.
+    for provider, location in (("claude", cfg), ("codex", codex)):
+        def old_skills(box):
+            for name in ("plan", "show", "imouto-mode", "lucia-chat", "lucia-bus", "discipline-report"):
+                write(location(box, "skills", name, "SKILL.md"), "old " + name)
+                if name != "imouto-mode":  # a manual install has no snapshot
+                    write(location(box, ".luciazero-managed", "skills", name, "SKILL.md"), "old " + name)
+            write(location(box, "skills", "plan", "notes.md"), "my plan")
+
+        for action in (provider, provider + "-uninstall"):
+            s = Pair(top, action + "-retired-skills")
+            s.both(old_skills)
+            s.run(action)
+            s.run(provider + "-uninstall")
+
     s = Pair(top, "codex-collision")
-    s.both(lambda box: write(codex(box, "skills", "plan", "SKILL.md"), "theirs\n"))
+    s.both(lambda box: write(codex(box, "skills", "experiment", "SKILL.md"), "theirs\n"))
     s.run("codex")
     s.run("codex-uninstall")
 

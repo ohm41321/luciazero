@@ -5,9 +5,9 @@ description: "Set two agent sessions talking through the Luciazero Agent Bus and
 
 # Lucia Chat
 
-`/lucia-bus` is how *you* take part in the bus. This is how the user sets up a
-conversation between two other sessions: one window per agent, and an optional
-read-only pane showing every message as it lands.
+Install the [optional `/lucia-bus` skill](../extras/README.md) and follow
+[Agent Bus setup](agent-bus.md#start-here) first. Use one window per agent
+and an optional read-only pane to watch messages.
 
 After `./install.sh` (on Windows, `node bin\luciazero.js` from the checkout),
 `lucia` is that command from anywhere and `luciazero-agentd` is the same

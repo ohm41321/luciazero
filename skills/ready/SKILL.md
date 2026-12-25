@@ -7,7 +7,8 @@ description: Make an unfamiliar repository agent-ready with a verify command, sm
 
 Leave the repository with one unattended command that returns a meaningful exit
 code, plus only the guardrails needed for future agents to self-verify. Detect
-the stack; do not assume it. Run every artifact you add.
+the stack; do not assume it. Run every artifact you add. For risky or ambiguous changes, use the
+[planning checklist](references/plan.md) to define scope and acceptance checks.
 
 ## 1. Detect
 

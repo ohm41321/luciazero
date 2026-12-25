@@ -250,6 +250,14 @@ while IFS= read -r SKILL; do
     "${MANAGED_DIR}/skills/${SKILL}" "${SRC}/skills/${SKILL}" "skills/${SKILL}"
 done < <(skill_inventory)
 
+# Leave independent installs (including opt-in extras) alone.
+while IFS= read -r SKILL; do
+  SNAPSHOT="${MANAGED_DIR}/skills/${SKILL}"
+  if [ -f "${SNAPSHOT}/SKILL.md" ] && [ ! -L "${MANAGED_DIR}" ]; then
+    remove_managed_tree "${CLAUDE_DIR}/skills/${SKILL}" "${SNAPSHOT}" "" "skills/${SKILL}" 0
+  fi
+done < <(catalog "${SRC}/migrations/retired-skills.txt")
+
 # v2.3 migration: also remove an untouched alias left by older installs.
 remove_managed_tree "${CLAUDE_DIR}/skills/luciazero-bootstrap" \
   "${MANAGED_DIR}/skills/luciazero-bootstrap" \

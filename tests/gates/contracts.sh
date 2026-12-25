@@ -192,7 +192,7 @@ echo "ok  skill + agent frontmatter (descriptions ${SKILL_DESC_WORDS} words; max
 # Routine edits with obvious scope/proof must not pay for planning/debugging
 # ceremony. The descriptions are the auto-trigger contract exposed to agents.
 grep -q 'skip routine edits with clear scope and proof' \
-  "${ROOT}/skills/plan/SKILL.md" || fail "plan skill still auto-triggers on routine edits"
+  "${ROOT}/skills/ready/references/plan.md" || fail "planning checklist lost its routine-edit boundary"
 grep -q 'Not for routine obvious failures' "${ROOT}/skills/debug/SKILL.md" \
   || fail "debug skill still auto-triggers on a first obvious failure"
 echo "ok  routine-task skill trigger boundaries"

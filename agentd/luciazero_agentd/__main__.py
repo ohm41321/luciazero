@@ -73,6 +73,7 @@ from .statedir import (
     write_endpoint,
 )
 
+BUS_SKILL_SETUP = "For inbox commands, install the lucia-bus skill for each agent first (extras/README.md)."
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
@@ -278,6 +279,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     if status.get("approvals_pending", 0) > 0:
         print(f"approvals pending: {int(status['approvals_pending'])} (unused nonces; each is bound to one task and operation)")
     if status["queued_deliveries"] > 0 or status["tasks"].get("open", 0) > 0:
+        print(BUS_SKILL_SETUP)
         print("next: start the agent's session and run /lucia-bus (Codex: $lucia-bus)")
     return 0
 
@@ -363,6 +365,7 @@ def cmd_client_config(args: argparse.Namespace) -> int:
     state_dir = resolve_state_dir(args.state_dir)
     endpoint = read_endpoint(state_dir)
     url = endpoint["url"] if endpoint else "http://127.0.0.1:<port>/mcp"
+    print(f"# {BUS_SKILL_SETUP}")
     if watch.WINDOWS:
         token = f"Get-Content -LiteralPath {watch.shell_quote(state_dir / 'token')} -TotalCount 1"
         quoted_url = watch.shell_quote(url)
@@ -685,6 +688,7 @@ def cmd_chat(args: argparse.Namespace) -> int:
         print("Each side needs its own worktree, and a sensitive operation still needs an approval nonce")
         print("from you. A dispatched agent cannot also hold a human terminal: the turn opens its own session.")
         return 0
+    print(BUS_SKILL_SETUP)
     plan = watch.conversation_plan(agents, str(first), str(second), state_dir=where)
     print(f"\n{clean(first)} and {clean(second)}, one window each, and a third only if you want to watch:\n")
     for label, command in plan:

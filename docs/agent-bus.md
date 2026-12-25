@@ -55,6 +55,10 @@ Environment Variables) when it is not there yet. The launchers take the
 first of `python3`, `python` and `py -3` that is 3.10 or newer, found through
 PATH alone.
 
+After upgrading the core skills, [install the optional `lucia-bus` skill](../extras/README.md)
+for each participating agent. The [two-session guide](agent-chat.md) covers
+starting the pair and watching their messages.
+
 Without `git`, the release ZIP is the same checkout — it is built from the
 tag with `git archive`, so unpacking it and running `./install.sh` from
 inside costs the same three acts.

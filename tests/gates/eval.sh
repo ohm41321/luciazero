@@ -976,7 +976,7 @@ printf '%s\n' \
   '{"type":"system","subtype":"init","slash_commands":["debug"]}' \
   '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"luciazero:debug","args":"x"}}]}}' \
   '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"Skill","input":{"skill":"code-review"}}]}}' \
-  '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t3","name":"Read","input":{"file_path":"/elsewhere/skills/plan/SKILL.md"}}]}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t3","name":"Read","input":{"file_path":"/elsewhere/skills/experiment/SKILL.md"}}]}}' \
   '{"type":"user","message":{"content":[{"type":"text","text":"Base directory for this skill: /builtin/skills/debug\n\n# Debug"}]}}' \
   '{"type":"result","subtype":"success","is_error":false,"result":"ok","num_turns":3}' \
   > "${SUF}/prefixed.jsonl"
@@ -1004,7 +1004,7 @@ printf '%s\n' \
 # not part of it; `myskills/` is not a skill directory
 # shellcheck disable=SC2016  # the literal is the command as the agent typed it, $PROBE and all
 printf '%s\n' \
-  '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cat \"/sb/skills/done/SKILL.md\"; PROBE=/sb/skills/done/scripts/revert-probe.sh; bash $PROBE\n/sb/skills/ready/scripts/detect.sh .; ls /x/myskills/plan/"}}]}}' \
+  '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cat \"/sb/skills/done/SKILL.md\"; PROBE=/sb/skills/done/scripts/revert-probe.sh; bash $PROBE\n/sb/skills/ready/scripts/detect.sh .; ls /x/myskills/experiment/"}}]}}' \
   '{"type":"result","subtype":"success","is_error":false,"result":"ok","num_turns":1}' \
   > "${SUF}/paths.jsonl"
 # the Node helpers, as the skills now name them, are evidence the same way
@@ -1059,9 +1059,9 @@ assert r["reason"] is None
 blob = json.dumps(r)
 assert "secret body text" not in blob and "prompt-secret" not in blob, blob'
 su_check prefixed claude "${SUF}/prefixed.jsonl" '
-assert r["status"] == "observed" and r["names"] == ["debug", "plan"], r
+assert r["status"] == "observed" and r["names"] == ["debug", "experiment"], r
 assert r["evidence"] == [ev("Skill", "debug", "skills/debug/", "other"),
-                         ev("Read", "plan", "skills/plan/SKILL.md", "other")], r
+                         ev("Read", "experiment", "skills/experiment/SKILL.md", "other")], r
 assert r["visible"] == ["debug"], r'
 su_check none claude "${SUF}/none.jsonl" '
 assert r["status"] == "not observed" and r["names"] == [] and r["evidence"] == [], r

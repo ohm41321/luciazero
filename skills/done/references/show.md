@@ -3,7 +3,7 @@ name: show
 description: Visualize code structure, changes, and verification evidence in the smallest useful view. Use for connections, flows, diffs, file maps, Mermaid diagrams, evidence maps, or focused HTML; show facts and label unknowns.
 ---
 
-# Show
+# Show changes and evidence
 
 Answer at a glance: What connects to what? What changed? What proves it? Build
 an evidence view, not a decorative diagram; source, diff, and command output
@@ -76,7 +76,7 @@ Return in order:
 
 ## Fit into the Luciazero loop
 
-Lifecycle skills own work and proof: `/ready` CI→verify, `/plan` boundary,
+Lifecycle skills own work and proof: `/ready` CI→verify, the plan sets scope,
 `/debug` hypothesis→observation, `/done` requirement→proof, and
 `/lucia-relay` state→next action. The lifecycle skill owns the work and
-verification. `/show` only exposes its structure.
+verification. Use this guide to explain its structure.

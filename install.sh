@@ -437,6 +437,11 @@ remove_legacy_tree() {
     echo "  ok  migrated ${LT_LABEL}"
   else
     echo "  !!  ${LT_LABEL} is customized or not Luciazero-owned; left untouched" >&2
+    # An opt-in copy can be byte-identical to the old default. Relinquish
+    # ownership now so a later update cannot mistake it for that default.
+    if [ "${5:-}" = retire-snapshot ] && [ ! -L "${LT_SNAPSHOT}" ]; then
+      rm -rf "${LT_SNAPSHOT}"
+    fi
   fi
 }
 
@@ -503,6 +508,14 @@ while IFS= read -r SKILL; do
     "skills/${SKILL}"
   echo "  ok  skills/${SKILL}"
 done < <(skill_inventory)
+
+# Leave independent installs (including opt-in extras) alone.
+while IFS= read -r SKILL; do
+  SNAPSHOT="${MANAGED_DIR}/skills/${SKILL}"
+  if [ -f "${SNAPSHOT}/SKILL.md" ] && [ ! -L "${MANAGED_DIR}" ]; then
+    remove_legacy_tree "${CLAUDE_DIR}/skills/${SKILL}" "${SNAPSHOT}" "skills/${SKILL}" "" retire-snapshot
+  fi
+done < <(catalog "${SRC}/migrations/retired-skills.txt")
 
 # v2.3 migration: remove only the untouched /luciazero-bootstrap compatibility
 # alias from older installs. Customized copies remain user data.
@@ -740,6 +753,7 @@ AGENT_SUMMARY="$(catalog "${SRC}/claude/agents/catalog.txt" | awk 'BEGIN{s=""} {
 echo "Skills: ${SKILL_SUMMARY}. Agents: ${AGENT_SUMMARY}."
 if [ -f "${SRC}/agentd/luciazero_agentd/__init__.py" ] && [ -x "${AGENTD_BIN_DIR}/lucia" ] \
   && [ "$(launcher_kind "${AGENTD_BIN_DIR}/lucia")" != foreign ]; then
+  echo "For inbox commands, install the lucia-bus skill for each agent first (extras/README.md)."
   echo "Agent Bus: lucia claude in one window, lucia codex in another (${AGENTD_BIN_DIR}/lucia)."
   echo "           the long name luciazero-agentd answers to every subcommand as before."
 elif [ -f "${SRC}/agentd/luciazero_agentd/__init__.py" ] && [ -x "${AGENTD_LAUNCHER}" ] \

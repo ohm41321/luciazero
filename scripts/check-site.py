@@ -47,12 +47,16 @@ class Page(HTMLParser):
         self.images: list[dict[str, str | None]] = []
         self.jsonld: list[str] = []
         self.text: list[str] = []
+        self.skills: list[str] = []
+        self._skill_list = False
         self._in = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if a.get("id"):
             self.ids.add(a["id"])
+        if tag == "ul" and "skills" in (a.get("class") or "").split():
+            self._skill_list = True
         if tag == "html":
             self.lang = a.get("lang")
         elif tag == "title":
@@ -84,6 +88,8 @@ class Page(HTMLParser):
             self.refs += [a[key] for key in ("src", "poster") if a.get(key)]
 
     def handle_endtag(self, tag):
+        if tag == "ul":
+            self._skill_list = False
         if tag in ("title", "script"):
             self._in = None
 
@@ -94,6 +100,8 @@ class Page(HTMLParser):
             self.jsonld[-1] += data
         elif self._in is None:
             self.text.append(data)
+            if self._skill_list and data.strip().startswith("/"):
+                self.skills.append(data.strip()[1:])
 
 
 def local_target(site: pathlib.Path, page: str, ref: str) -> pathlib.Path | None:
@@ -192,6 +200,8 @@ def check_page(site: pathlib.Path, name: str, lang: str, url: str, skills: list[
         bad("no longer states its skill count")
     elif any(int(n) != len(skills) for n in counts):
         bad(f"states {sorted(set(counts))} skills, the catalog has {len(skills)}")
+    if p.skills != skills:
+        bad(f"skill list {p.skills} disagrees with the catalog {skills}")
     missing = [s for s in skills if f"/{s}" not in text]
     if missing:
         bad(f"does not list cataloged skills {missing}")

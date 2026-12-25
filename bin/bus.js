@@ -30,7 +30,7 @@ async function status(json) {
   } catch (err) {
     console.error(`luciazero bus: no running daemon recorded in ${dir}`);
     console.error("  the bus is an opt-in beta that ships only in a checkout, not with npx luciazero:");
-    console.error("  clone https://github.com/ohm41321/luciazero, run ./install.sh, then: lucia claude");
+    console.error("  clone https://github.com/ohm41321/luciazero, run ./install.sh and install the lucia-bus skill for each agent (extras/README.md) before running lucia claude");
     process.exit(2);
   }
   let token;
@@ -96,6 +96,7 @@ async function status(json) {
     console.log(`approvals pending: ${Number(body.approvals_pending)} (unused nonces; each is bound to one task and operation)`);
   }
   if (body.queued_deliveries > 0 || body.tasks.open > 0) {
+    console.log("For inbox commands, install the lucia-bus skill for each agent first (extras/README.md).");
     console.log("next: start the agent's session and run /lucia-bus (Codex: $lucia-bus)");
   }
 }

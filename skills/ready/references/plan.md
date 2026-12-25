@@ -5,7 +5,7 @@ description: Build a falsifiable implementation plan for new features, major ref
 
 # Plan
 
-Use the lightest plan that removes uncertainty; do not pause by default.
+Use the lightest plan that removes uncertainty. Do not pause by default.
 
 ## 1. Bound the work
 

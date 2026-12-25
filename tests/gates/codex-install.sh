@@ -10,8 +10,8 @@ set -euo pipefail
 # 6. sandbox Codex install cycle — never touches the real ~/.codex
 mktmp CX
 printf '# pre-existing codex rules\n' > "${CX}/AGENTS.md"
-mkdir -p "${CX}/skills/plan"
-printf '%s\n' '---' 'name: plan' '---' '# pre-existing codex plan' > "${CX}/skills/plan/SKILL.md"
+mkdir -p "${CX}/skills/experiment"
+printf '%s\n' '---' 'name: experiment' '---' '# pre-existing codex experiment' > "${CX}/skills/experiment/SKILL.md"
 mkdir -p "${CX}/skills/luciazero-bootstrap"
 cp "${ROOT}/migrations/luciazero-bootstrap-v2.2.0/SKILL.md" \
   "${CX}/skills/luciazero-bootstrap/SKILL.md"
@@ -51,7 +51,7 @@ done
 grep -q '^name: lucia-reviewer$' "${CX}/skills/lucia-reviewer/SKILL.md" || fail "lucia-reviewer skill lost frontmatter"
 ! grep -q '^tools: ' "${CX}/skills/lucia-reviewer/SKILL.md" || fail "Claude-only tools: line leaked into codex skill"
 ! grep -q '^model: ' "${CX}/skills/lucia-reviewer/SKILL.md" || fail "Claude-only model: line leaked into codex skill"
-grep -q 'pre-existing codex plan' "${CX}/.luciazero-backups"/skills/plan.bak.*/SKILL.md \
+grep -q 'pre-existing codex experiment' "${CX}/.luciazero-backups"/skills/experiment.bak.*/SKILL.md \
   || fail "codex install did not back up a colliding generic skill"
 
 cp "${CX}/AGENTS.md" "${CX}/AGENTS.md.snap"

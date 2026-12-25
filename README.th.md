@@ -24,7 +24,7 @@
   <a href="#เริ่มใช้ใน-30-วินาที">เริ่มใช้</a> ·
   <a href="#ปกป้องอะไร">ปกป้องอะไร</a> ·
   <a href="#ดูลูปการทำงาน">ลูป</a> ·
-  <a href="#ภาพรวม-skill-ทั้ง-14-ตัว">Skill</a> ·
+  <a href="#ภาพรวม-skill-ทั้ง-8-ตัว">Skill</a> ·
   <a href="#ส่งต่องานข้าม-agent">Relay</a> ·
   <a href="#ให้-agent-สองตัวส่งงานหากัน">Agent Bus</a> ·
   <a href="#ติดตั้ง">ติดตั้ง</a> ·
@@ -49,14 +49,15 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 | **ส่งต่องาน** | `/lucia-relay` ส่งหลักฐาน next action และ negative knowledge ไปยัง session, agent หรือเครื่องอื่น |
 
 <p align="center">
-  <strong>14 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
+  <strong>8 skills</strong> · <strong>Relay fixture 6/6</strong> · <strong>Claude + Codex</strong> · <strong>MIT</strong>
 </p>
 <p align="center"><sub>Relay 6/6 เป็นการตรวจ protocol ด้วยเครื่อง ส่วนผลด้านพฤติกรรมรายงานแยกต่างหาก</sub></p>
 
-**checkout นี้คือ tree ของ 3.2.0** manifest กับรายการบนสุดใน
-[changelog](CHANGELOG.md) ตรงกัน และเอกสารนี้อธิบาย source นั้น
+**การเปลี่ยนแปลงที่ยังไม่ออก release** ใน checkout นี้ติดตั้ง skill ทั้ง 8 ตัวเป็นค่าเริ่มต้น
+แพ็กเกจ 3.2.x ที่เผยแพร่แล้วยังใช้ชุดเดิม
+[ดูตำแหน่งใหม่ของคำสั่งเดิมและวิธีอัปเกรด](extras/README.md)
 
-- 3.2.0 เพิ่ม `/ship` เป็น skill ตัวที่ 14: คำขอเดียว commit, push และ deploy
+- 3.2.0 เพิ่ม `/ship` สำหรับ commit, push และ deploy ในคำขอเดียว
   งานที่ verify แล้ว หลัง preflight ตรวจ repository, branch, working tree,
   upstream และ identity ของ commit โดย target สำหรับ deploy มาจาก `.ship.json`
   ที่ root ของ repository และ target production รอคำยืนยัน
@@ -159,7 +160,7 @@ bash docs/assets/statusline-demo.sh   # hook driver กับ statusline ตั�
 bash docs/assets/relay-demo.sh        # การส่งต่องานข้าม session
 ```
 
-## ภาพรวม skill ทั้ง 14 ตัว
+## ภาพรวม skill ทั้ง 8 ตัว
 
 เรียกใช้ `ready` ก่อนหนึ่งครั้ง (`/ready` สำหรับ agent ที่ใช้ slash และ `$ready`
 ใน Codex) ที่เหลือใช้เมื่อถึงจังหวะของมัน
@@ -167,24 +168,22 @@ bash docs/assets/relay-demo.sh        # การส่งต่องานข�
 | จังหวะ | Skill | ผลลัพธ์ |
 |---|---|---|
 | เข้า repository | `/ready` | หาหรือสร้างคำสั่ง verify และพิสูจน์ว่าแดงได้ |
-| โครงสร้างหรือหลักฐานไล่อ่านยาก | `/show` | แสดงความเชื่อมโยง สิ่งที่เปลี่ยน และหลักฐานด้วยภาพที่เล็กที่สุด |
-| อยากได้เสียงพูดแบบลูเซียระหว่างเขียนโค้ด | `/imouto-mode focus` | เพิ่มน้ำเสียงน้องสาวซึนเดเระแบบอ่อน ๆ; ต้องเปิดเองและค่าเริ่มต้นปิด |
-| ก่อนงานเสี่ยง กำกวม หรือแตะหลาย module | `/plan` | ล็อก scope และหลักฐานยอมรับที่สังเกตได้ |
 | บั๊กที่มองรอบแรกไม่ออก | `/debug` | Reproduction, hypothesis ledger, regression test |
 | รู้ revision ดีและเสีย | `/bisect` | หา first bad commit ใน worktree ชั่วคราว |
 | ก่อนบอกว่าเสร็จ | `/done` | Full verify, skeptic review และรายงาน scope |
 | งานผ่าน verify แล้วต้องส่งออก | `/ship` | Preflight แล้ว commit, push และ deploy ตาม `.ship.json` โดย production รอคำยืนยัน |
 | ต้องส่งงานไปที่อื่น | `/lucia-relay` | State แบบ JSON + Markdown พร้อมตรวจ drift |
-| มีงานจาก agent อื่นรออยู่ในคิว (beta) | `/lucia-bus` | ลงทะเบียน อ่าน inbox claim ทำงาน และส่งผลผ่าน Agent Bus ในเครื่อง ([วิธีตั้งค่าและ demo](docs/agent-bus.md)) |
-| อยากให้ agent สอง session คุยกัน (beta) | `/lucia-chat` | บอกว่าใครรออะไร เปิดหนึ่งหน้าต่างต่อ agent และเปิดหน้าต่างดูบทสนทนาได้ถ้าต้องการ |
 | ปรับ performance | `/experiment` | Baseline, เกณฑ์ชนะ และการวัดแบบควบคุม |
-| ดูนิสัยการ verify ในเครื่อง | `/discipline-report` | รายงาน outcome กรองตามเวลา/โปรเจกต์ |
 | หลังงานยาก | `/retro` | เก็บบทเรียนและแนวทางที่พิสูจน์แล้วว่าไม่เวิร์ก |
 
-`/imouto-mode` จะไม่เปิดตัวเอง ใช้ `focus` (แนะนำ), `on` หรือ `off` โดยโหมดมีผล
-เฉพาะ invocation นั้น ไม่เขียน config และหลักฐานทางเทคนิคจะใช้ภาษาตรงเสมอ
-ผู้ใช้ plugin เรียก `/luciazero:imouto-mode focus`; ผู้ใช้ Codex เรียก
-`$imouto-mode focus`
+งานที่มีความเสี่ยงให้เริ่มจาก [รายการวางแผน](skills/ready/references/plan.md)
+และใช้ [ตัวอย่างแสดงหลักฐาน](skills/done/references/show.md) อธิบายการเปลี่ยนแปลง
+ดูรายงานในเครื่องด้วย `luciazero discipline --days 30` หรือขอให้ `/retro`
+[อ่านรายงานโดยไม่จดบทเรียน](skills/retro/references/discipline-report.md)
+
+[ส่วนเสริมที่เลือกติดตั้งได้](extras/README.md) มี `/lucia-bus` สำหรับ Agent Bus
+ที่ใช้จาก checkout และ `/imouto-mode focus` สำหรับน้ำเสียงลูเซียในคำตอบเดียว
+ดูวิธีใช้ `lucia chat` และ `lucia watch` ใน [คู่มือเปิดสอง session](docs/agent-chat.md)
 
 `/ship` หยุดเมื่อ preflight บล็อก ได้แก่ HEAD แบบ detached หรือมี
 merge, rebase หรืองานแบบเดียวกันค้างอยู่, branch ตามหลัง remote, branch ที่ target
@@ -297,7 +296,7 @@ production, การใช้เงิน, force-push, การเปลี่
 Luciazero รองรับ Claude Code, Codex CLI และ agent ที่ใช้ skill ได้ แต่ละช่องทาง
 ได้ส่วนของ pack ไม่เท่ากัน:
 
-| ช่องทาง | Doctrine | skill ทั้ง 14 ตัว | `lucia-reviewer` | Hook + statusline |
+| ช่องทาง | Doctrine | skill ทั้ง 8 ตัว | `lucia-reviewer` | Hook + statusline |
 |---|:---:|:---:|:---:|:---:|
 | Claude Code plugin | ✓ | ✓ | ✓ | เฉพาะ hook |
 | Classic, Claude Code | ✓ | ✓ | ✓ | เมื่อใช้ `--with-hooks` |
@@ -327,7 +326,7 @@ Luciazero รองรับ Claude Code, Codex CLI และ agent ที่ใ
 npx skills add ohm41321/luciazero
 ```
 
-ช่องทางนี้ติดตั้งเฉพาะ skill 14 ตัว ไม่มี doctrine, `lucia-reviewer` หรือ hook
+ช่องทางนี้ติดตั้งเฉพาะ skill 8 ตัว ไม่มี doctrine, `lucia-reviewer` หรือ hook
 
 </details>
 
@@ -339,7 +338,7 @@ codex plugin marketplace add ohm41321/luciazero
 codex plugin add luciazero@luciazero
 ```
 
-ได้ doctrine, skill ทั้ง 14 ตัว และ hook ติดตาม verify แต่ไม่มี `lucia-reviewer`
+ได้ doctrine, skill ทั้ง 8 ตัว และ hook ติดตาม verify แต่ไม่มี `lucia-reviewer`
 หรือ statusline Codex บอก hook ว่าคำสั่งพิมพ์อะไรออกมา แต่ไม่บอกว่าผ่านหรือไม่
 ใต้ Codex รอบ verify จึงนับว่ารันแล้ว ไม่เคยนับว่าเขียว ไม่มี nudge ตอนแดง และ
 strict gate จะรันคำสั่งของมันตอน stop แทนการเชื่อรอบก่อนหน้า ให้เลือก plugin นี้

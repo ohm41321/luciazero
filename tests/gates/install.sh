@@ -38,8 +38,8 @@ cp "${ROOT}/migrations/reviewer-v2.7.0.md" "${SB}/agents/reviewer.md"
 cp "${ROOT}/migrations/reviewer-v2.7.0.md" "${SB}/.luciazero-managed/agents/reviewer.md"
 # Generic names may already belong to the user or another plugin. The install
 # must preserve the collision outside the discoverable skills directory.
-mkdir -p "${SB}/skills/plan"
-printf '%s\n' '---' 'name: plan' '---' '# pre-existing plan owner' > "${SB}/skills/plan/SKILL.md"
+mkdir -p "${SB}/skills/experiment"
+printf '%s\n' '---' 'name: experiment' '---' '# pre-existing experiment owner' > "${SB}/skills/experiment/SKILL.md"
 
 CLAUDE_CONFIG_DIR="${SB}" "${ROOT}/install.sh" >/dev/null
 [ -f "${SB}/luciazero.md" ] || fail "doctrine not installed"
@@ -63,14 +63,14 @@ done
   || fail "install left the retired reviewer agent's snapshot behind"
 [ ! -d "${SB}/hooks" ] || fail "hooks installed without --with-hooks"
 [ "$(grep -cxF '@luciazero.md' "${SB}/CLAUDE.md")" = 1 ] || fail "import line not added"
-grep -q 'pre-existing plan owner' "${SB}/.luciazero-backups"/skills/plan.bak.*/SKILL.md \
+grep -q 'pre-existing experiment owner' "${SB}/.luciazero-backups"/skills/experiment.bak.*/SKILL.md \
   || fail "classic install did not back up a colliding generic skill"
 
 mkdir -p "${SB}/skills/handoff"
 printf '%s\n' '---' 'name: handoff' '---' '# user customization' > "${SB}/skills/handoff/SKILL.md"
 # Customizing a managed copy before an update must also be backed up, then the
 # update may safely restore the shipped version.
-echo '# customized managed plan' >> "${SB}/skills/plan/SKILL.md"
+echo '# customized managed experiment' >> "${SB}/skills/experiment/SKILL.md"
 mkdir -p "${SB}/skills/luciazero-bootstrap"
 printf '%s\n' '---' 'name: luciazero-bootstrap' '---' '# user-owned alias' \
   > "${SB}/skills/luciazero-bootstrap/SKILL.md"
@@ -83,9 +83,9 @@ grep -qF 'agents/reviewer.md (renamed lucia-reviewer) is customized or not Lucia
   || fail "install kept a customized reviewer agent without saying so: ${IOUT}"
 [ "$(grep -cxF '@luciazero.md' "${SB}/CLAUDE.md")" = 1 ] || fail "install is not idempotent"
 grep -q 'user customization' "${SB}/skills/handoff/SKILL.md" || fail "install deleted a customized legacy handoff"
-! grep -q 'customized managed plan' "${SB}/skills/plan/SKILL.md" \
-  || fail "classic reinstall did not restore the shipped plan skill"
-grep -q 'customized managed plan' "${SB}/.luciazero-backups"/skills/plan.bak.*/SKILL.md \
+! grep -q 'customized managed experiment' "${SB}/skills/experiment/SKILL.md" \
+  || fail "classic reinstall did not restore the shipped experiment skill"
+grep -q 'customized managed experiment' "${SB}/.luciazero-backups"/skills/experiment.bak.*/SKILL.md \
   || fail "classic reinstall did not back up a customized managed skill"
 grep -q 'user-owned alias' "${SB}/skills/luciazero-bootstrap/SKILL.md" \
   || fail "classic migration deleted a customized retired alias"
@@ -1061,8 +1061,8 @@ echo "ok  a backup name swapped after it was taken is neither written into nor r
 # replaces it.
 BLN="$(mktemp -d)"
 BLN_FAIL() { rm -rf "${BLN}"; fail "$1"; }
-mkdir -p "${BLN}/bin" "${BLN}/cfg" "${BLN}/mine/plan"
-printf 'my plan skill\n' > "${BLN}/mine/plan/SKILL.md"
+mkdir -p "${BLN}/bin" "${BLN}/cfg" "${BLN}/mine/experiment"
+printf 'my experiment skill\n' > "${BLN}/mine/experiment/SKILL.md"
 BLN_LN="$(command -v ln)"
 printf '#!/bin/sh\nexit 127\n' > "${BLN}/bin/perl"
 printf '#!/bin/sh\nexit 127\n' > "${BLN}/bin/node"
@@ -1073,31 +1073,31 @@ exec "${BLN_LN}" "\$@"
 BLNSH
 chmod +x "${BLN}/bin/"*
 CLAUDE_CONFIG_DIR="${BLN}/cfg" "${ROOT}/install.sh" >/dev/null
-rm -rf "${BLN}/cfg/skills/plan"
-ln -s "${BLN}/mine/plan" "${BLN}/cfg/skills/plan"
+rm -rf "${BLN}/cfg/skills/experiment"
+ln -s "${BLN}/mine/experiment" "${BLN}/cfg/skills/experiment"
 if PATH="${BLN}/bin:${PATH}" CLAUDE_CONFIG_DIR="${BLN}/cfg" "${ROOT}/install.sh" \
   >/dev/null 2>"${BLN}/err"; then
   BLN_FAIL "install succeeded with no way to back up a symlinked skill exactly"
 fi
 grep -q 'no tool here makes a symlink at exactly a given name' "${BLN}/err" \
   || BLN_FAIL "install did not say why it stopped: $(cat "${BLN}/err")"
-[ "$(readlink "${BLN}/cfg/skills/plan")" = "${BLN}/mine/plan" ] \
+[ "$(readlink "${BLN}/cfg/skills/experiment")" = "${BLN}/mine/experiment" ] \
   || BLN_FAIL "install removed a symlinked skill it could not back up"
-if [ "$(cat "${BLN}/mine/plan/SKILL.md")" != "my plan skill" ] || [ "$(ls -A "${BLN}/mine/plan")" != SKILL.md ]; then
+if [ "$(cat "${BLN}/mine/experiment/SKILL.md")" != "my experiment skill" ] || [ "$(ls -A "${BLN}/mine/experiment")" != SKILL.md ]; then
   BLN_FAIL "install changed the directory behind a symlinked skill"
 fi
 [ -z "$(find "${BLN}/cfg" -name '*.bak.*' -o -name '.luciazero-bak.*')" ] \
   || BLN_FAIL "install left backup names behind after refusing: $(find "${BLN}/cfg" -name '*.bak.*' -o -name '.luciazero-bak.*')"
 CLAUDE_CONFIG_DIR="${BLN}/cfg" "${ROOT}/install.sh" >/dev/null \
   || BLN_FAIL "install failed to back up a symlinked skill with the system's own tools"
-BLN_BAK="$(find "${BLN}/cfg" -name 'plan.bak.*')"
-if [ -z "${BLN_BAK}" ] || [ "$(readlink "${BLN_BAK}")" != "${BLN}/mine/plan" ]; then
+BLN_BAK="$(find "${BLN}/cfg" -name 'experiment.bak.*')"
+if [ -z "${BLN_BAK}" ] || [ "$(readlink "${BLN_BAK}")" != "${BLN}/mine/experiment" ]; then
   BLN_FAIL "the backup of a symlinked skill is not that symlink: ${BLN_BAK:-none}"
 fi
-if [ ! -d "${BLN}/cfg/skills/plan" ] || [ -L "${BLN}/cfg/skills/plan" ]; then
+if [ ! -d "${BLN}/cfg/skills/experiment" ] || [ -L "${BLN}/cfg/skills/experiment" ]; then
   BLN_FAIL "install did not replace the symlinked skill after backing it up"
 fi
-[ "$(cat "${BLN}/mine/plan/SKILL.md")" = "my plan skill" ] \
+[ "$(cat "${BLN}/mine/experiment/SKILL.md")" = "my experiment skill" ] \
   || BLN_FAIL "install wrote through a symlinked skill"
 rm -rf "${BLN}"
 echo "ok  a symlink that cannot be backed up exactly stops the install before it is removed"

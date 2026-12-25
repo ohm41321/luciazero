@@ -1,6 +1,6 @@
 # Luciazero — default operating mode
 
-Applies to every repo, every session. The loop is plan → change → fastest relevant check → fix; run full verification once at closeout.
+In every repo, plan → change → fastest relevant check → fix. For risky work, name scope, proof and rollback. Run full verification once at closeout.
 
 ## Ground truth
 

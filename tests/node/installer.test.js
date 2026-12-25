@@ -403,3 +403,86 @@ test("on Windows, a command by name runs from PATH, not from the working directo
   assert.strictEqual(missing.status, null);
   assert.strictEqual(missing.error.code, "ENOENT");
 });
+
+const coreSkills = ["ready", "debug", "bisect", "done", "ship", "lucia-relay", "experiment", "retro"];
+const retiredSkills = ["show", "imouto-mode", "plan", "lucia-bus", "lucia-chat", "discipline-report"];
+
+test("eight core skills are the complete plugin and fresh install inventory", (t) => {
+  const box = sandbox(t);
+  const names = (dir) => fs.readdirSync(dir)
+    .filter((name) => fs.existsSync(path.join(dir, name, "SKILL.md"))).sort();
+  for (const provider of ["claude", "codex"]) {
+    const plugin = JSON.parse(fs.readFileSync(path.join(ROOT, `.${provider}-plugin`, "plugin.json"), "utf8"));
+    assert.deepStrictEqual(names(path.join(ROOT, plugin.skills)), [...coreSkills].sort());
+    ok(node(box.env, [INSTALLER, provider]), provider);
+    const expected = provider === "codex" ? [...coreSkills, "lucia-reviewer"] : [...coreSkills];
+    assert.deepStrictEqual(names(path.join(box[provider], "skills")), expected.sort());
+  }
+});
+
+test("retired skills migrate only with a matching managed snapshot, including direct uninstall", (t) => {
+  for (const provider of ["claude", "codex"]) {
+    for (const action of [provider, provider + "-uninstall"]) {
+      const box = sandbox(t);
+      const live = path.join(box[provider], "skills");
+      const managed = path.join(box[provider], ".luciazero-managed", "skills");
+      for (const name of retiredSkills) {
+        for (const dir of [live, managed]) {
+          fs.mkdirSync(path.join(dir, name), { recursive: true });
+          fs.writeFileSync(path.join(dir, name, "SKILL.md"), `old ${name}\n`);
+        }
+      }
+      ok(node(box.env, [INSTALLER, action]), action);
+      for (const name of retiredSkills) {
+        for (const dir of [live, managed]) {
+          assert.ok(!fs.existsSync(path.join(dir, name)), `${action} left a managed ${name}`);
+        }
+      }
+
+      // Same-name skills from other sources and user changes must survive.
+      for (const dir of [live, managed]) {
+        fs.mkdirSync(path.join(dir, "show"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "show", "SKILL.md"), "old show\n");
+      }
+      fs.writeFileSync(path.join(live, "show", "notes.md"), "keep my notes");
+      for (const name of ["plan", "lucia-bus", "imouto-mode"]) {
+        fs.mkdirSync(path.join(live, name));
+        fs.writeFileSync(path.join(live, name, "SKILL.md"), "installed separately");
+      }
+      const again = node(box.env, [INSTALLER, action]);
+      ok(again, action);
+      assert.match(again.stderr, /skills[/]show .*left untouched/);
+      assert.strictEqual(fs.readFileSync(path.join(live, "show", "notes.md"), "utf8"), "keep my notes");
+      for (const name of ["plan", "lucia-bus", "imouto-mode"]) {
+        assert.strictEqual(fs.readFileSync(path.join(live, name, "SKILL.md"), "utf8"), "installed separately");
+      }
+    }
+  }
+});
+
+test("optional skills installed after a customized upgrade survive later upgrades and uninstall", (t) => {
+  for (const provider of ["claude", "codex"]) {
+    for (const action of [provider, provider + "-uninstall"]) {
+      const box = sandbox(t);
+      const live = path.join(box[provider], "skills");
+      const managed = path.join(box[provider], ".luciazero-managed", "skills");
+      const extras = ["lucia-bus", "imouto-mode"];
+      for (const name of extras) {
+        for (const dir of [live, managed]) {
+          fs.cpSync(path.join(ROOT, "extras", name), path.join(dir, name), { recursive: true });
+        }
+        fs.appendFileSync(path.join(live, name, "SKILL.md"), "\nLocal edit\n");
+      }
+      ok(node(box.env, [INSTALLER, provider]), provider);
+      for (const name of extras) {
+        assert.match(fs.readFileSync(path.join(live, name, "SKILL.md"), "utf8"), /Local edit/);
+        fs.cpSync(path.join(ROOT, "extras", name), path.join(live, name), { recursive: true });
+      }
+      ok(node(box.env, [INSTALLER, action]), action);
+      for (const name of extras) {
+        assert.ok(fs.existsSync(path.join(live, name, "SKILL.md")), `${action} removed independent ${name}`);
+        assert.ok(!fs.existsSync(path.join(managed, name)));
+      }
+    }
+  }
+});

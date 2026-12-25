@@ -33,7 +33,8 @@ python3 -m luciazero_agentd approve TASK OP  # interactive only: one single-use 
 ```
 
 For normal interactive use, follow the [checkout setup](../docs/agent-bus.md#start-here)
-once, then run `lucia claude` and `lucia codex` in separate terminals. These
+and [install the Bus skill](../extras/README.md) for each agent.
+Run `lucia claude` and `lucia codex` in separate terminals. These
 start the daemon as needed and bind each session without changing central
 MCP config. `lucia next`, `lucia watch`, and `lucia status` inspect the queue,
 and `lucia stop` ends the daemon; the guide covers managed dispatch

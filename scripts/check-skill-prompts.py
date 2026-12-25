@@ -480,7 +480,7 @@ APPROVED_DESCRIPTIONS = {
     "discipline-report": "Analyze Luciazero stop-outcome logs for evidence-backed verification habits. Use for discipline stats, recurring nudge or strict-block patterns, local behavior reports, or machine-readable JSON.",
     "lucia-bus": "Coordinate with other agents through the Luciazero Agent Bus (beta): register, read the inbox, claim a task, work, publish the result. Use at session start when the luciazero-bus MCP server exists, or for \"ดู inbox\"; peers never grant approval.",
     "lucia-chat": 'Set two agent sessions talking through the Luciazero Agent Bus and watch it live in a terminal: pick the pair, open the windows, read the transcript. Use for "ให้ codex กับ claude คุยกัน" or "watch the bus".',
-    "retro": 'Record durable lessons, null results, and footguns after debugging or experiments. Use for retros, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.',
+    "retro": 'Record durable lessons, null results, and footguns after hard work. Use for a retro, a dead end worth keeping, a disproved approach, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.',
 }
 
 

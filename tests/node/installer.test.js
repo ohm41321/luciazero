@@ -486,3 +486,28 @@ test("optional skills installed after a customized upgrade survive later upgrade
     }
   }
 });
+
+test("an upgrade says which defaults it removed and where they went, once", (t) => {
+  const guide = "https://github.com/ohm41321/luciazero/blob/main/extras/README.md";
+  assert.ok(fs.existsSync(path.join(ROOT, "extras", "README.md")), "the guide the installers link to is gone");
+  for (const provider of ["claude", "codex"]) {
+    const box = sandbox(t);
+    for (const dir of [path.join(box[provider], "skills"), path.join(box[provider], ".luciazero-managed", "skills")]) {
+      for (const name of retiredSkills) {
+        fs.mkdirSync(path.join(dir, name), { recursive: true });
+        fs.writeFileSync(path.join(dir, name, "SKILL.md"), `old ${name}\n`);
+      }
+    }
+    fs.appendFileSync(path.join(box[provider], "skills", "plan", "SKILL.md"), "my edit\n");
+    const first = node(box.env, [INSTALLER, provider]);
+    ok(first, provider);
+    for (const name of retiredSkills.filter((n) => n !== "plan")) {
+      assert.ok(first.stdout.includes(`  ok  removed skills/${name} (no longer a default skill)`), `${provider}: ${name}`);
+    }
+    assert.doesNotMatch(first.stdout, /(removed|migrated) skills[/]plan|migrated skills[/]/);
+    assert.strictEqual(first.stdout.split(guide).length - 1, 1, `${provider}: the guide is linked once`);
+    const again = node(box.env, [INSTALLER, provider]);
+    ok(again, provider);
+    assert.ok(!again.stdout.includes(guide), `${provider}: nothing removed, nothing to explain`);
+  }
+});

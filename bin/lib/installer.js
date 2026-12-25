@@ -162,11 +162,16 @@ function skillInventory() {
 // Only migrate former defaults with a snapshot. A separately installed
 // optional skill or a third-party skill with the same name belongs to its user.
 function retiredSkills(dir, managed, remove) {
+  let removed = false;
   for (const skill of catalog(j(SRC, "migrations", "retired-skills.txt"))) {
     const snapshot = j(managed, "skills", skill);
     if (isFile(j(snapshot, "SKILL.md")) && !isLink(managed)) {
-      remove(j(dir, "skills", skill), snapshot, `skills/${skill}`);
+      if (remove(j(dir, "skills", skill), snapshot, `skills/${skill}`)) removed = true;
     }
+  }
+  if (removed) {
+    say("      where each one went, and how to install the optional ones:");
+    say("      https://github.com/ohm41321/luciazero/blob/main/extras/README.md");
   }
 }
 
@@ -458,7 +463,8 @@ function installers(home, backupDir) {
     } else if (sameTree(dst, snapshot) || (shipped !== null && stat(snapshot) === null && sameTree(dst, shipped))) {
       rmTree(dst);
       rmTree(snapshot);
-      say(`  ok  migrated ${label}`);
+      say(retireSnapshot ? `  ok  removed ${label} (no longer a default skill)` : `  ok  migrated ${label}`);
+      return true;
     } else {
       warn(`  !!  ${label} is customized or not Luciazero-owned; left untouched`);
       // The user may install an opt-in copy identical to the old default.

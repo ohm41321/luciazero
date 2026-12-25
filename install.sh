@@ -434,7 +434,12 @@ remove_legacy_tree() {
     echo "  !!  ${LT_LABEL} has a symlinked parent; left untouched" >&2
   elif same_tree "${LT_DST}" "${LT_SNAPSHOT}"; then
     rm -rf "${LT_DST}" "${LT_SNAPSHOT}"
-    echo "  ok  migrated ${LT_LABEL}"
+    if [ "${5:-}" = retire-snapshot ]; then
+      echo "  ok  removed ${LT_LABEL} (no longer a default skill)"
+      RETIRED_REMOVED=1
+    else
+      echo "  ok  migrated ${LT_LABEL}"
+    fi
   else
     echo "  !!  ${LT_LABEL} is customized or not Luciazero-owned; left untouched" >&2
     # An opt-in copy can be byte-identical to the old default. Relinquish
@@ -510,12 +515,17 @@ while IFS= read -r SKILL; do
 done < <(skill_inventory)
 
 # Leave independent installs (including opt-in extras) alone.
+RETIRED_REMOVED=0
 while IFS= read -r SKILL; do
   SNAPSHOT="${MANAGED_DIR}/skills/${SKILL}"
   if [ -f "${SNAPSHOT}/SKILL.md" ] && [ ! -L "${MANAGED_DIR}" ]; then
     remove_legacy_tree "${CLAUDE_DIR}/skills/${SKILL}" "${SNAPSHOT}" "skills/${SKILL}" "" retire-snapshot
   fi
 done < <(catalog "${SRC}/migrations/retired-skills.txt")
+if [ "${RETIRED_REMOVED}" = 1 ]; then
+  echo "      where each one went, and how to install the optional ones:"
+  echo "      https://github.com/ohm41321/luciazero/blob/main/extras/README.md"
+fi
 
 # v2.3 migration: remove only the untouched /luciazero-bootstrap compatibility
 # alias from older installs. Customized copies remain user data.

@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Record durable lessons, null results, and footguns after debugging or experiments. Use for retros, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.
+description: Record durable lessons, null results, and footguns after hard work. Use for a retro, a dead end worth keeping, a disproved approach, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.
 ---
 
 # Retro

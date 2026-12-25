@@ -13,7 +13,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Use `retro` or `luciazero discipline` for reports and the Agent Bus chat
   guide for two sessions. Install `lucia-bus` and `imouto-mode` separately.
   Classic upgrades remove only unchanged copies with matching installation
-  snapshots. [Migration and optional installs](extras/README.md).
+  snapshots, name each one they remove and link to the guide.
+  [Migration and optional installs](extras/README.md).
 
 ## [3.2.0] - 2026-11-30
 

@@ -538,6 +538,7 @@ row = json.loads(open(sys.argv[1]).read().splitlines()[-1])
 assert row["schema"] == 3 and row["event"] == "stop-clean"
 assert row["project"] == "proj" and len(row["project_id"]) == 12
 assert row["verify_mode"] == "regex" and "/" not in row["project"]
+assert row["agent"] == "claude" and "reason" not in row
 PY
 # edit then stop -> nudge (rc 2)
 printf '{"cwd": "%s", "tool_input": {"file_path": "%s/a.py"}}' "${SPJ1}" "${SPJ1}" \
@@ -548,7 +549,7 @@ printf '{"cwd": "%s"}' "${SPJ1}" \
 RC=$?
 set -e
 [ "${RC}" -eq 2 ] || fail "nudge stop: want rc 2, got ${RC}"
-python3 -c 'import json,sys; assert json.loads(open(sys.argv[1]).read().splitlines()[-1])["event"] == "nudge"' \
+python3 -c 'import json,sys; r = json.loads(open(sys.argv[1]).read().splitlines()[-1]); assert r["event"] == "nudge" and r["reason"] == "no-check", r' \
   "${SC}/luciazero-stats.log" || fail "stats missing nudge"
 # strict red -> strict-block (rc 2)
 printf '{"cwd": "%s", "session_id":"strict-session"}' "${SPJ2}" \
@@ -738,14 +739,14 @@ RC=0; echo "${ESMJ}" | TMPDIR="${ESM_TMP}" CLAUDE_CONFIG_DIR="${ESM}/proj/.claud
   node "${ESM}/proj/.claude/hooks/luciazero-verify.cjs" stop >/dev/null 2>&1 || RC=$?
 [ "${RC}" = 2 ] || { rm -rf "${ESM}" "${ESM_TMP}"; fail "inside a type=module project the stop hook did not nudge (rc=${RC})"; }
 rm -rf "${ESM}" "${ESM_TMP}"
-# rotation: >500 lines shrinks to <=301 on the next event
-python3 -c 'import sys; open(sys.argv[1], "w").write("2026-01-01T00:00 stop-clean x\n" * 600)' "${SC}/luciazero-stats.log"
+# rotation: >4000 lines shrinks to 3000 on the next event, and fewer stay
+python3 -c 'import sys; open(sys.argv[1], "w").write("2026-01-01T00:00 stop-clean x\n" * 4100)' "${SC}/luciazero-stats.log"
 printf '{"cwd": "%s"}' "${SPJ3}" \
   | env TMPDIR="${STMP}" CLAUDE_CONFIG_DIR="${SC}" "${SHK}" stop >/dev/null 2>&1 || true
 SL="$(wc -l < "${SC}/luciazero-stats.log" | tr -d ' ')"
-[ "${SL}" -le 301 ] || fail "stats log not rotated (${SL} lines)"
+[ "${SL}" -eq 3000 ] || fail "stats log not rotated (${SL} lines)"
 # rotation never writes through a name planted beside the log (roadmap R21)
-python3 -c 'import sys; open(sys.argv[1], "w").write("2026-01-01T00:00 stop-clean x\n" * 600)' "${SC}/luciazero-stats.log"
+python3 -c 'import sys; open(sys.argv[1], "w").write("2026-01-01T00:00 stop-clean x\n" * 4100)' "${SC}/luciazero-stats.log"
 echo sentinel > "${STMP}/rotation-target"
 ln -s "${STMP}/rotation-target" "${SC}/luciazero-stats.log.tmp"
 printf '{"cwd": "%s"}' "${SPJ3}" \
@@ -753,7 +754,7 @@ printf '{"cwd": "%s"}' "${SPJ3}" \
 grep -qx sentinel "${STMP}/rotation-target" || fail "stats rotation wrote through a planted .tmp symlink"
 [ ! -L "${SC}/luciazero-stats.log" ] || fail "stats rotation replaced the log with the planted symlink"
 SL="$(wc -l < "${SC}/luciazero-stats.log" | tr -d ' ')"
-[ "${SL}" -le 301 ] || fail "stats log not rotated beside a planted .tmp (${SL} lines)"
+[ "${SL}" -eq 3000 ] || fail "stats log not rotated beside a planted .tmp (${SL} lines)"
 rm -f "${SC}/luciazero-stats.log.tmp" "${STMP}/rotation-target"
 # uninstall keeps learned data and says so
 touch "${SC}/luciazero-heuristics.md" "${SC}/CLAUDE.md"
@@ -796,7 +797,10 @@ assert d["telemetry"] == {"measured_turns": 4, "turn_ms": 7500, "bash_ms": 1900,
                            "verify_count": 4, "skill_count": 1,
                            "verify_measured_turns": 1, "verify_ms": 700,
                            "redundant_green_count": 1}, d["telemetry"]
-assert d["recommendations"][0].startswith("Likely:")
+# both nudges here are from before the reason was logged: no cause is claimed
+says = d["recommendations"]
+assert says[0] == "2 nudge(s) have no reason on record; the log says that they happened, not why.", says
+assert not any("repo-owned verify command" in item or "configured verify command" in item for item in says), says
 assert any("redundant" in item or "no edit since the previous green" in item for item in d["recommendations"]), d["recommendations"]
 ' || { rm -rf "${DR}"; fail "discipline JSON report content wrong"; }
   DJSON="$(node "${ROOT}/bin/discipline-report.js" --log "${DR}/stats.log" --days 30 --now 2026-08-12T12:00:00Z --project alpha --json)"
@@ -809,6 +813,63 @@ assert any("redundant" in item or "no edit since the previous green" in item for
     || { rm -rf "${DR}"; fail "discipline text report missing telemetry"; }
   grep -q '1 redundant green' <<<"${DOUT}" \
     || { rm -rf "${DR}"; fail "discipline text report missing the verify line"; }
+  # what the log really covers, who stopped and why a nudge fired: a row from
+  # before those fields, or with a word this reader does not know, is unknown
+  cat > "${DR}/why.log" <<'EOF'
+{"schema":3,"timestamp":"2026-08-01T00:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"exact"}
+{"schema":3,"timestamp":"2026-08-10T00:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"exact","agent":"claude","reason":"changed-after-check"}
+{"schema":3,"timestamp":"2026-08-10T01:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"exact","agent":"codex","reason":"background-check"}
+{"schema":3,"timestamp":"2026-08-10T02:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"exact","agent":"codex","reason":"failed-check"}
+{"schema":3,"timestamp":"2026-08-10T03:00:00+00:00","event":"stop-clean","project_id":"beta12345678","project":"beta","verify_mode":"exact","agent":"constructor"}
+{"schema":3,"timestamp":"2026-08-13T00:00:00+00:00","event":"stop-clean","project_id":"beta12345678","project":"beta","verify_mode":"exact","agent":"claude"}
+EOF
+  WHY() { node "${ROOT}/bin/discipline-report.js" --log "${DR}/why.log" --now 2026-08-12T00:00:00Z "$@"; }
+  # one nudge with no check, one with no reason logged, and a clean regex stop;
+  # then the same with a second unchecked nudge from a regex session
+  cat > "${DR}/cause.log" <<'EOF'
+{"schema":3,"timestamp":"2026-08-10T00:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"exact","agent":"claude","reason":"no-check"}
+{"schema":3,"timestamp":"2026-08-10T01:00:00+00:00","event":"nudge","project_id":"alpha1234567","project":"alpha","verify_mode":"regex"}
+{"schema":3,"timestamp":"2026-08-10T02:00:00+00:00","event":"stop-clean","project_id":"beta12345678","project":"beta","verify_mode":"regex","agent":"codex"}
+EOF
+  CAUSE() { node "${ROOT}/bin/discipline-report.js" --log "${DR}/cause.log" --now 2026-08-12T00:00:00Z --json; }
+  CAUSES="$(CAUSE)"
+  echo '{"schema":3,"timestamp":"2026-08-10T03:00:00+00:00","event":"nudge","project_id":"beta12345678","project":"beta","verify_mode":"regex","agent":"codex","reason":"no-check"}' >> "${DR}/cause.log"
+  CAUSES="${CAUSES}$(CAUSE)"
+  { WHY --days 30 --json && WHY --days 5 --project beta --json; } | python3 -c '
+import json, sys
+text = sys.stdin.read(); read = json.JSONDecoder().raw_decode
+whole, end = read(text); part, _ = read(text[end:].lstrip())
+# the span is the log, whichever project is asked for; a row from the future is no part of it
+span = {"first": "2026-08-01T00:00:00.000Z", "last": "2026-08-10T03:00:00.000Z"}
+assert whole["data"] == {**span, "covers_period": False}, whole["data"]
+assert part["data"] == {**span, "covers_period": True}, part["data"]
+assert whole["records"] == 5 and part["records"] == 1
+assert whole["agents"] == {"claude": {"stops": 1, "nudges": 1}, "codex": {"stops": 2, "nudges": 2},
+                           "unknown": {"stops": 2, "nudges": 1}}, whole["agents"]
+assert whole["nudge_reasons"] == {"no-check": 0, "changed-after-check": 1, "background-check": 1,
+                                  "failed-check": 1, "unknown": 1}, whole["nudge_reasons"]
+says = whole["recommendations"]
+assert len(says) == 4 and says[3].startswith("1 nudge(s) have no reason on record"), says
+assert "Run the verify command last: 1 " in says[0] and "background check" in says[1] and "red check" in says[2], says
+# a cause is named only for the nudges that logged it, and regex detection only
+# when one of those sessions used it
+exact, end = read(sys.argv[1]); regex, _ = read(sys.argv[1][end:].lstrip())
+says = exact["recommendations"]
+assert len(says) == 2 and "configured verify command" in says[0] and "1 edit session(s)" in says[0], says
+assert says[1].startswith("1 nudge(s) have no reason on record"), says
+says = regex["recommendations"]
+assert "repo-owned verify command" in says[0] and "2 nudge(s)" in says[0] and "1 of them" in says[0], says
+' "${CAUSES}" || { rm -rf "${DR}"; fail "discipline report: span, agents or nudge reasons wrong"; }
+  DOUT="$(WHY --days 30)"
+  grep -qF 'Data:   2026-08-01 to 2026-08-10, so only the last 11.0 of 30 days' <<<"${DOUT}" \
+    || { rm -rf "${DR}"; fail "discipline text report hides that the log is shorter than the period: ${DOUT}"; }
+  grep -qF 'By agent:      claude 1 (1 nudged), codex 2 (2 nudged), unknown 2 (1 nudged)' <<<"${DOUT}" \
+    || { rm -rf "${DR}"; fail "discipline text report missing the agents: ${DOUT}"; }
+  grep -qF 'Nudge reasons: changed-after-check 1, background-check 1, failed-check 1, unknown 1' <<<"${DOUT}" \
+    || { rm -rf "${DR}"; fail "discipline text report missing the nudge reasons: ${DOUT}"; }
+  DOUT="$(WHY --days 5)"
+  grep -qxF 'Data:   2026-08-01 to 2026-08-10' <<<"${DOUT}" \
+    || { rm -rf "${DR}"; fail "discipline text report calls a covered period short: ${DOUT}"; }
   # The report is pure Node and must route on native Windows too, where the
   # router runs every route under Node rather than Bash.
   DWIN="$(node - "${ROOT}/bin/luciazero.js" "${DR}/stats.log" <<'JS'

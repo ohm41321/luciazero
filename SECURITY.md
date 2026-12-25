@@ -93,8 +93,9 @@ expected behavior:
   checked: privacy rests on the temporary directory being per user, as it is
   by default. Telemetry uses per-session directories. Schema-3 rows store
   aggregate turn, merged Bash and verify wall-clock milliseconds,
-  Bash/verify/skill counts, and redundant-green counts; the report also
-  reads schema 2 and legacy rows.
+  Bash/verify/skill counts, and redundant-green counts, plus which agent
+  stopped (`claude` or `codex`) and, for a nudge, one of four fixed reasons;
+  the report also reads schema 2 and legacy rows.
   Raw commands, skill names, and absolute paths are not persisted by telemetry.
   With the explicit `LUCIAZERO_EDIT_DIAG=1` opt-in, `edit-diag.log` additionally
   records timestamps, mode, tool name, an opaque tool key, path presence,

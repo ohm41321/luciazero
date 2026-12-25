@@ -51,11 +51,12 @@
 // touches the repo. One exception, documented honestly: the stop hook appends
 // one schema-versioned JSON line per stop outcome (stop-clean / nudge /
 // strict-block) to luciazero-stats.log in the harness config dir — local only,
-// capped at ~250 lines, fail-open. It records a privacy-preserving project
-// hash, the project folder's own name (for the report), verify mode, and
-// aggregate latency/counts — including how long verify commands ran and how
-// many came back green with no edit since the previous green (schema 3) —
-// never the project path, command, or skill name. Reading git at stop runs
+// capped at 4,000 lines (about 30 days on a busy machine), fail-open. It
+// records a privacy-preserving project hash, the project folder's own name
+// (for the report), which agent stopped (claude or codex), why a nudge fired,
+// verify mode, and aggregate latency/counts — including how long verify
+// commands ran and how many came back green with no edit since the previous
+// green (schema 3) — never the project path, command, or skill name. Reading git at stop runs
 // read-only commands only (no optional locks, no fsmonitor).
 // Uninstall keeps it.
 "use strict";
@@ -91,17 +92,28 @@ const ALL_KNOBS = ["LUCIAZERO_VERIFY_CMD", "LUCIAZERO_VERIFY_REGEX", "LUCIAZERO_
 // scripts/check-skill.py`, `node build/stt-check.mjs`): in ten days of local
 // transcripts 20 of 93 stop nudges came after one of them, and 21 of 26
 // hand-graded ones had checked the edited work (docs/experiments.md,
-// 2026-11-03). A program run with nothing but --version, --help or -h (or its
-// own short version flag, `tsc -v`) runs no check and never counts.
+// 2026-11-03). So do a few tools' own check subcommands (`npx hyperframes
+// check`, `vp test`, `swift test`) and a script told to check by the word right
+// after its name (`python style.py check`); any program with such a word would
+// take in `ls test` and `orca orchestration check`, which reads messages
+// (2026-12-25). `test` is that word for Django's manage.py alone: it is an
+// environment in `./deploy.sh test`. A program run with nothing but
+// --version, --help or -h (or its own short version flag, `tsc -v`) runs no
+// check and never counts.
+const CHECK_WORDS = "check|lint|typecheck|validate|verify";
 const DEFAULT_VERIFY_RE = "verify|test\\.sh|python[0-9.]* -m unittest|test-timings\\.sh|pytest|npm (run )?test|pnpm test|yarn test|bun test|deno test|cargo test|go test|vitest|jest|make (test|check)|tox|rake test|mix test|dotnet test|gradlew? (test|check)"
   + "|(node|nodejs|tsx) --test|playwright test|(^| )(vue-)?tsc$|(^| )(mypy|pyright)$|-m mypy$|(^| )eslint$|ruff check|(^| )shellcheck$|cargo clippy|go vet"
   + "|(npm|pnpm|yarn|bun) (run )?(check|lint|typecheck|type-check)([:_-][A-Za-z0-9:_-]*)?$"
-  + "|(^|[ _-])(check|validate)s?[0-9]*([-_.][A-Za-z0-9_.-]*)?\\.(py|sh|bash|js|mjs|cjs|ts|rb|pl)$";
+  + "|(^|[ _-])(check|validate)s?[0-9]*([-_.][A-Za-z0-9_.-]*)?\\.(py|sh|bash|js|mjs|cjs|ts|rb|pl)$"
+  + "|^hyperframes (check|lint)$|^vp (check|test|lint)$|^swift test$"
+  + `|^script:[^ ]+ (${CHECK_WORDS})$|^script:manage\\.py test$`;
 // .txt is not on it: requirements.txt, CMakeLists.txt and constraints.txt
 // are build inputs, and a nudge after editing notes.txt costs less than none
 // after editing requirements.txt.
 const DEFAULT_DOC_RE = "\\.(md|markdown|rst)$";
 const NUDGE_TEXT = "Doctrine rule 1: edits were made but no verify command has run since the last edit. Run the repo's verify command and quote its decisive line — or finish anyway and say plainly that the change is unverified. (This nudge fires once.)";
+const CHANGED_TEXT = "Doctrine rule 1: a verify command ran, but files changed after it started, so it does not cover them. Run the repo's verify command again and quote its decisive line — or finish anyway and say plainly that the later change is unverified. (This nudge fires once.)";
+const BACKGROUND_TEXT = "Doctrine rule 1: the last verify command ran in the background, so its result is not on record. Wait for it, read its output and quote the decisive line — or finish anyway and say plainly that the change is unverified. (This nudge fires once.)";
 const RED_TEXT = "Doctrine rule 3: the last verify run after these edits failed or could not run, and none has passed since. Fix the cause and run it again — or finish anyway and say plainly that the work is red. (This nudge fires once.)";
 
 function home() {
@@ -641,6 +653,7 @@ const PYTHON = /^(python[0-9.]*|py|pypy[0-9.]*)$/;
 const JS = /^(node|nodejs|tsx|ts-node)$/;
 const POSIX_SHELLS = /^(bash|sh|zsh|dash|ksh|fish)$/;
 const POWERSHELLS = /^(pwsh|powershell)$/;
+const SCRIPT_FILE = /\.(py|sh|bash|js|mjs|cjs|ts|rb|pl)$/i;
 // run the command that follows their flags, or a subcommand of theirs
 const DELEGATES = { npx: [], bunx: [], pnpx: [], uvx: [], corepack: [], uv: ["run", "tool"], pipx: ["run"],
   poetry: ["run"], pipenv: ["run"], pdm: ["run"], hatch: ["run"], rye: ["run"], bundle: ["exec"],
@@ -657,14 +670,22 @@ const PACKAGE_MANAGERS = {
 // the first word is a subcommand (`go build ./cmd/verify` builds, `ruff
 // format` formats, `ruff check` and `playwright test` check)
 const SUBCOMMAND_RUNNERS = { go: ["-C"], dotnet: [], mix: [], deno: [], ruff: ["--config"],
-  playwright: ["-c", "--config"],
+  playwright: ["-c", "--config"], hyperframes: [], vp: [],
+  swift: ["-c", "--configuration", "--package-path", "--scratch-path", "--build-path", "--filter", "--skip"],
   cargo: ["--manifest-path", "-p", "--package", "-Z", "--config", "-C", "--target-dir"] };
 // Arguments that only ask a program about itself: it runs no check. Short
 // version flags differ per program -- `pytest -v` and `ctest -V` do run tests.
 const INFO_ARGS = { shellcheck: ["-V"], mypy: ["-V"], ruff: ["-V"], playwright: ["-V"],
   tsc: ["-v", "--init", "--showConfig"], "vue-tsc": ["-v"], eslint: ["-v", "--init", "--env-info"] };
-const infoOnly = (words, name = "") => words.length > 0 && words.every((t) => /^(--version|--help|-h)$/.test(t)
-  || (Object.prototype.hasOwnProperty.call(INFO_ARGS, name) && INFO_ARGS[name].includes(t)));
+// `--help` and pytest's `--collect-only` run nothing wherever they stand; `-h`
+// among other words may name a host.
+const infoOnly = (words, name = "") => words.some((t) => /^(--help|--collect-only)$/.test(t))
+  || (words.length > 0 && words.every((t) => /^(--version|-h)$/.test(t)
+    || (Object.prototype.hasOwnProperty.call(INFO_ARGS, name) && INFO_ARGS[name].includes(t))));
+// After a check subcommand (`swift test`, `cargo test --`), a request for help
+// or for the names of the tests: none of them runs.
+const NAMES_ONLY = /^(-h|-help|--version|--?list(-tests)?|--show-(codecov|code-coverage|coverage)-path)$/;
+const NAMES_ONLY_WORDS = { swift: ["list", "last"], vp: ["list"] };
 // every word is a target or task
 const MAKE_VALUES = ["-C", "--directory", "-f", "--file", "--makefile", "-I", "--include-dir", "-o", "--old-file",
   "-W", "--what-if", "--new-file", "--assume-new", "-l", "--load-average"];
@@ -886,6 +907,18 @@ function positional(words, valued) {
   return out;
 }
 
+// What running a script shows: the script, and when the word right after its
+// name is one a check goes by (`style.py check`, `manage.py test`), that too,
+// marked `script:` so that no other program's operand reads like it. Asked for
+// --help, it runs nothing.
+const CHECK_WORD = new RegExp(`^(${CHECK_WORDS}|test)$`);
+function script(shown, name, args) {
+  if (infoOnly(args)) return [];
+  const run = `${shown}${name}`;
+  if (!CHECK_WORD.test(args[0] || "") || args.slice(1).some((t) => NAMES_ONLY.test(t))) return [run];
+  return [run, `script:${name} ${args[0]}`];
+}
+
 // an interpreter: its `-m` module or script, or nothing for inline code.
 // Node's own test runner (`node --test`, before any script) shows as `node
 // --test`; `node --check` only parses, and a script or module asked only for
@@ -915,8 +948,7 @@ function interpreter(shown, rest, python) {
         : /^(-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/.test(t)) j += 1;
       continue;
     }
-    if (infoOnly(rest.slice(j + 1))) return [];
-    return [`${shown} ${programName(t)}`];
+    return script(`${shown} `, programName(t), rest.slice(j + 1));
   }
   return [shown];
 }
@@ -946,7 +978,7 @@ function shell(first, rest, cmd, depth) {
     if (t === "-n") return []; // a syntax check runs nothing
     if (/^[-+][a-zA-Z]*[oO]$/.test(t)) j += 1; // `-o pipefail`, `-euo pipefail`
     else if (t.startsWith("-") || t.startsWith("+")) continue;
-    else return infoOnly(rest.slice(j + 1)) ? [] : [`${first} ${programName(t)}`];
+    else return script(`${first} `, programName(t), rest.slice(j + 1));
   }
   return [first, ...stdinBodies(cmd, depth)];
 }
@@ -1030,7 +1062,12 @@ function runs(cmd, depth, from = 0) {
       skipFlags();
       delegated = true;
     }
-    if (delegated) return runs({ words: rest.slice(j), bodies: cmd.bodies, pipedFrom: cmd.pipedFrom }, depth + 1);
+    if (delegated) {
+      // `npx hyperframes@0.10 check` runs hyperframes
+      const words = rest.slice(j);
+      if (words.length) words[0] = words[0].replace(/(.)@[^@/]*$/, "$1");
+      return runs({ words, bodies: cmd.bodies, pipedFrom: cmd.pipedFrom }, depth + 1);
+    }
   }
   if (own(PACKAGE_MANAGERS, first)) {
     let pos = positional(rest, PACKAGE_MANAGERS[first]);
@@ -1042,13 +1079,18 @@ function runs(cmd, depth, from = 0) {
   if (own(SUBCOMMAND_RUNNERS, first)) {
     const pos = positional(rest, SUBCOMMAND_RUNNERS[first]);
     if (!pos.length) return [first];
+    const args = rest.slice(rest.indexOf(pos[0]) + 1);
+    if (infoOnly(args, first)) return []; // `ruff check --help`
     if (first === "deno" && (pos[0] === "run" || pos[0] === "task") && pos[1]) return [`deno ${pos[0]} ${programName(pos[1])}`];
+    if (args.some((t) => NAMES_ONLY.test(t)) || (first === "swift" && args.includes("-l"))
+      || (own(NAMES_ONLY_WORDS, first) && NAMES_ONLY_WORDS[first].includes(pos[1]))) return [];
     return [`${first} ${pos[0]}`];
   }
   if (own(TARGET_RUNNERS, first)) {
     return [first, ...positional(rest, TARGET_RUNNERS[first]).slice(0, 8).map((t) => `${first} ${t}`)];
   }
   if (PASS_THROUGH.has(first)) return [rest.join(" "), ...stdinBodies(cmd, depth)];
+  if (SCRIPT_FILE.test(raw)) return script("", raw, rest);
   return [raw];
 }
 
@@ -1531,8 +1573,12 @@ function classicWired(self) {
   return false;
 }
 
-// Discipline stats: one row per stop outcome, fail-open, capped.
-function statLog(event, ctx) {
+// Discipline stats: one row per stop outcome, fail-open, capped. The report
+// covers 30 days by default and a busy machine stops about 70 times a day, so
+// the cap keeps a little more than that.
+const STATS_MAX = 4000;
+const STATS_KEEP = 3000;
+function statLog(event, ctx, reason = "") {
   try {
     const file = path.join(configDir(), "luciazero-stats.log");
     let mode = "regex";
@@ -1546,8 +1592,10 @@ function statLog(event, ctx) {
       event,
       project_id: sha256(realCwd, 12),
       project: path.basename(realCwd) || "(root)",
+      agent: ctx.agent,
       verify_mode: mode,
     };
+    if (reason) row.reason = reason;
     const telemetry = ctx.telemetry;
     const readInt = (name) => {
       const text = readTrimmed(path.join(telemetry, name));
@@ -1606,7 +1654,7 @@ function statLog(event, ctx) {
       (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
     fs.appendFileSync(file, line + "\n", "utf8");
     const lines = fs.readFileSync(file, "utf8").split(/(?<=\n)/);
-    if (lines.length > 500) {
+    if (lines.length > STATS_MAX) {
       // A fresh name beside the log, never a predictable one: a symlink
       // planted at a fixed name would otherwise receive the rotated lines and
       // then replace the log (roadmap R21). `wx` refuses any name already
@@ -1615,7 +1663,7 @@ function statLog(event, ctx) {
       let fd = null;
       try {
         fd = fs.openSync(tmp, "wx", 0o600);
-        fs.writeFileSync(fd, lines.slice(-250).join(""));
+        fs.writeFileSync(fd, lines.slice(-STATS_KEEP).join(""));
         fs.closeSync(fd);
         fd = null;
         fs.renameSync(tmp, file);
@@ -1630,6 +1678,25 @@ function statLog(event, ctx) {
       }
     }
   } catch {}
+}
+
+// Why a stop is nudged, as the word the log row keeps and the message. Edits
+// nothing recorded covers are not always edits nothing checked: this turn's
+// check may have started before the last of them, or the session's last one
+// went to the background, where its result reaches no hook. A red rerun there
+// is no longer known to be red.
+function nudgeReason(state, key, telemetry, lastEdit, red) {
+  const background = mtime(path.join(state, "background", key));
+  const ended = red ? Number(readTrimmed(path.join(state, "last_verify_end"))) : 0;
+  if (background !== null && background >= lastEdit && background >= ended) {
+    return ["background-check", BACKGROUND_TEXT];
+  }
+  if (red) return ["failed-check", RED_TEXT];
+  let checks = [];
+  try {
+    checks = fs.readdirSync(path.join(telemetry, "verify_count"));
+  } catch {}
+  return checks.length ? ["changed-after-check", CHANGED_TEXT] : ["no-check", NUDGE_TEXT];
 }
 
 // cmd.exe's own commands, which no file lookup finds.
@@ -1868,7 +1935,7 @@ function main(argv) {
     return 0;
   }
   const telemetry = path.join(state, "telemetry", sessionKey);
-  const ctx = { cwd, telemetry };
+  const ctx = { cwd, telemetry, agent: codex ? "codex" : "claude" };
 
   // A turn is open from its first prompt until a stop lets it end. The harness
   // delivers a background task's completion (a forked skill, a subagent, a
@@ -1974,18 +2041,28 @@ function main(argv) {
       // A command started in the background has no result yet: its
       // PostToolUse marks the launch, and a later failure comes back as a
       // notice, never as a failed tool call. It counts, and records nothing.
+      // Claude Code moves a foreground one there too, past its timeout or when
+      // the user asks: the response then names a task and holds no result.
       const background = toolInput !== null && typeof toolInput === "object" && toolInput.run_in_background === true;
-      if (isVerify && background) {
+      const started = /^\d+$/.test(startMs) && nowMs >= Number(startMs) ? Number(startMs) : null;
+      if (isVerify && (background || Boolean(response.backgroundTaskId))) {
         mkdirs(path.join(telemetry, "verify_count"));
         touch(path.join(telemetry, "verify_count", toolKey));
+        // kept outside the turn's telemetry: the run's completion notice
+        // arrives as a prompt, and a prompt wipes the telemetry. Like
+        // last_verify it carries the time the run started: a check moved to
+        // the background late does not cover an edit made while it ran.
+        const marker = path.join(state, "background", editorKey);
+        mkdirs(path.dirname(marker));
+        touch(marker);
+        if (started !== null) stampAt(marker, started);
       } else if (isVerify) {
         mkdirs(path.join(telemetry, "verify_count"));
         touch(path.join(telemetry, "verify_count", toolKey));
         // what this session's shell commands changed before the run is what
         // it tested, so a red run makes those edits red
-        const runStart = /^\d+$/.test(startMs) && nowMs >= Number(startMs) ? Number(startMs) : nowMs;
         shellEdits(state, cwd, project, editorKey, {
-          start: runStart, end: nowMs, failed: mode === "bash-failure" || status === "fail",
+          start: started === null ? nowMs : started, end: nowMs, failed: mode === "bash-failure" || status === "fail",
           ...aroundSteps(command, step),
         });
         // Red/green came from the tool response; failure hooks are red.
@@ -2002,12 +2079,11 @@ function main(argv) {
             touch(path.join(telemetry, "redundant_green", toolKey));
           }
         }
-        const started = /^\d+$/.test(startMs) && nowMs >= Number(startMs) ? Number(startMs) : null;
         // A red run settles no nudge: the edits it covers are still not
         // proven, and a session already nudged for them is not nudged again.
         if (recordVerify(state, status || "ran", started, command) && status !== "fail") settleNudged(state);
-      } else if (!background && /^\d+$/.test(startMs) && nowMs >= Number(startMs)) {
-        noteShell(state, editorKey, Number(startMs), nowMs);
+      } else if (!background && started !== null) {
+        noteShell(state, editorKey, started, nowMs);
       }
       return 0;
     }
@@ -2086,8 +2162,9 @@ function main(argv) {
       const nudged = path.join(state, "nudged-sessions");
       if (nudge && !isFile(path.join(nudged, editorKey))) {
         if (mkdirs(nudged)) touch(path.join(nudged, editorKey));
-        statLog("nudge", ctx);
-        process.stderr.write(strictNote + (red ? RED_TEXT : NUDGE_TEXT) + "\n");
+        const [reason, text] = nudgeReason(state, editorKey, telemetry, lastEdit, red);
+        statLog("nudge", ctx, reason);
+        process.stderr.write(strictNote + text + "\n");
         return 2;
       }
       // a genuinely clean stop logs a row; yes-but-already-nudged logs nothing

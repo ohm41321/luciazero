@@ -57,10 +57,11 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 แพ็กเกจ 3.2.x ที่เผยแพร่แล้วยังใช้ชุดเดิม
 [ดูตำแหน่งใหม่ของคำสั่งเดิมและวิธีอัปเกรด](extras/README.md)
 
-- 3.2.0 เพิ่ม `/ship` สำหรับ commit, push และ deploy ในคำขอเดียว
-  งานที่ verify แล้ว หลัง preflight ตรวจ repository, branch, working tree,
-  upstream และ identity ของ commit โดย target สำหรับ deploy มาจาก `.ship.json`
-  ที่ root ของ repository และ target production รอคำยืนยัน
+- 3.2.1 ให้ stop hook บอกเหตุผลที่เตือน, ไม่บันทึก check ที่ถูกย้ายไป
+  background ว่าผ่าน และรู้จักคำสั่ง check มากขึ้น ส่วน `luciazero discipline`
+  แสดงช่วงวันที่ log ครอบคลุมและเหตุผลของการเตือนแต่ละครั้ง
+- 3.2.0 เพิ่ม `/ship`: คำขอเดียว commit, push และ deploy
+  งานที่ verify แล้วหลัง preflight และ target production รอคำยืนยัน
 - 3.1.0 ให้ `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่งและนับ verify ที่รัน
   หลัง `cd`, wrapper หรือ assignment, ให้ strict verify ที่ timeout บอกว่า
   timeout และเพิ่ม `lucia stop` กับ daemon หนึ่งตัวต่อ state directory ให้
@@ -346,6 +347,9 @@ strict gate จะรันคำสั่งของมันตอน stop �
 `codex plugin marketplace upgrade luciazero` ถอนด้วย
 `codex plugin remove luciazero@luciazero` Codex ยัง refresh Git marketplace
 เองด้วย จึงควรเริ่ม session ของ Codex ที่เปิดค้างไว้ใหม่หลังอัปเดต
+เมื่ออัปเดตแล้ว plugin เปลี่ยน Codex จะไม่รัน hook จนกว่าคุณจะอนุมัติอีกครั้ง
+ให้เปิด Codex แล้วตอบหน้าจอ "Hooks need review" ส่วน `codex exec` จะไม่ถาม
+แต่จะแสดงว่า hook ล้มเหลว
 
 </details>
 
@@ -530,9 +534,9 @@ Agent Bus daemon ไม่อยู่ใน npm payload และ `npx luciazer
 - โดย default hook นับคำสั่งเป็น verify จากโปรแกรมที่มันรันจริง ได้แก่
   test runner (`pytest`, `npm test`, `node --test`, `go test`, `./test.sh`),
   type checker (`tsc`, `mypy`), linter (`eslint`, `ruff check`, `shellcheck`)
-  และ check script ของ project (`npm run check`,
-  `python scripts/check-site.py`) การอ่านไฟล์ test ไม่นับ การรันโปรแกรมด้วย
-  `--help` หรือ `--version` อย่างเดียวก็ไม่นับ การแก้ไฟล์ใน temporary directory
+  check script ของ project (`npm run check`, `python scripts/check-site.py`,
+  `./manage.py test`) และ `npx hyperframes check` การอ่านไฟล์ test ไม่นับ การขอดู
+  `--help`, `--version` หรือแค่รายชื่อ test (`pytest --collect-only`) ก็ไม่นับ การแก้ไฟล์ใน temporary directory
   ที่อยู่นอก project และไม่อยู่ใน git work tree เช่น scratchpad ของ agent
   ไม่ปลุก nudge
 - ไฟล์ที่คำสั่ง shell แก้ (`sed -i`, heredoc, formatter, commit hook) นับเป็น edit
@@ -544,6 +548,10 @@ Agent Bus daemon ไม่อยู่ใน npm payload และ `npx luciazer
 - ถ้า verify ล่าสุดของ edit ใน session นั้นล้ม หรือหาคำสั่งไม่เจอ stop จะถูกเตือน
   หนึ่งครั้งเช่นกัน จนกว่าจะมีรอบที่ผ่าน เฉพาะ Claude Code: Codex ส่ง output ของคำสั่ง
   ให้ hook แต่ไม่บอกว่าผ่านหรือไม่
+- ข้อความเตือนบอกสาเหตุ: ยังไม่มี check รันเลย, มีไฟล์เปลี่ยนหลัง check เริ่ม,
+  check ถูกสั่งแบบ background จึงไม่มีผลบันทึกไว้ หรือ check ล้ม
+  `luciazero discipline` นับ nudge แยกตามสาเหตุและตาม agent พร้อมบอกช่วงวันที่
+  ที่ log มีข้อมูลจริง
 - ถ้าต้องการนับเฉพาะคำสั่ง verify ของ repo เอง ให้ตั้ง `LUCIAZERO_VERIFY_CMD` ใน
   personal settings บรรทัดละหนึ่งคำสั่ง (`./test.sh --fast` และ `./test.sh`)
   คำสั่งจะนับเมื่อมันรันหนึ่งในนั้น รวมถึงเมื่อมี `cd`, wrapper อย่าง `timeout`

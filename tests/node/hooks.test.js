@@ -164,6 +164,25 @@ test("a verify run in the background is not recorded as green", (t) => {
   assert.strictEqual(node(box.env, [VERIFY, "stop"], event()).status, 2, "the edit is still unverified");
 });
 
+// Claude Code moves a foreground command to the background when it runs past
+// its timeout, or when the user asks: the call returns with a task id and no
+// result, which is no green either.
+test("a verify run the harness moves to the background is not recorded as green", (t) => {
+  const box = sandbox(t);
+  const cwd = path.join(box.box, "moved");
+  const event = (extra = {}) => JSON.stringify({ cwd, session_id: "s1", ...extra });
+  assert.strictEqual(node(box.env, [VERIFY, "edit"], event({ tool_name: "Edit", tool_input: { file_path: path.join(cwd, "a.js") } })).status, 0);
+  const ran = node(box.env, [VERIFY, "bash"], event({
+    tool_name: "Bash", tool_input: { command: "npm test", timeout: 1000 },
+    tool_response: { stdout: "", stderr: "", interrupted: false, backgroundTaskId: "b1", timedOutAfterMs: 1000 },
+  }));
+  assert.strictEqual(ran.status, 0, ran.stderr);
+  assert.strictEqual(lastVerify(box.env, cwd), null, "a run with no result yet was recorded as a verify result");
+  const stop = node(box.env, [VERIFY, "stop"], event());
+  assert.strictEqual(stop.status, 2, "the edit is still unverified");
+  assert.match(stop.stderr, /in the background/);
+});
+
 // The default detection counts what a simple command runs, not a word it
 // reads. Each read below once counted as a verify, and after an edit it
 // silenced the stop nudge (docs/experiments.md, 2026-11-03). Every run below
@@ -221,6 +240,15 @@ test("default verify detection counts checks, type checkers and linters", () => 
     "python3 ~/.claude/skills/x/scripts/check-skill.py 2>&1", "node build/check.mjs 2", "python build/stt-check.py",
     "node tools/check-package.mjs ui --code", "./scripts/check-site.py", "bash scripts/check.sh",
     "python3 tools/check_script.py", "python validate_schema.py x.json", "pytest -v",
+    // a tool's own check subcommand, whatever version npx is told to fetch
+    "npx hyperframes check", "npx --yes hyperframes@0.10.68 check --json 2>&1 | tail -3", "hyperframes lint",
+    "cd film && caffeinate -i npx --yes hyperframes@0.10.68 check .", "npm exec hyperframes@0.10 -- check",
+    "npx vp check", "vp test run", "swift test --filter A", "swift --package-path core test", "npx eslint@9 src",
+    "swift test --package-path .", "swift test --filter list", "swift test --package-path core -c release --filter last",
+    // a script told to check, as the first word after its name
+    "python3 style.py check", "python manage.py test shop", "python3 -I \"$S\" check", "$PY style.py lint --all",
+    "node tools/film.mjs validate", "./manage.py test", "bash dev.sh lint",
+    "python3 check_db.py verify -h localhost", // `-h` may name a host
   ];
   const others = [
     "shellcheck --version", "npx tsc --version", "eslint --help", "./test.sh --help", "pytest --version",
@@ -229,9 +257,119 @@ test("default verify detection counts checks, type checkers and linters", () => 
     "npm run checkout-flow", "ruff format .", "playwright install chromium", "node script.js --test",
     "node tsconfig-gen.js", "cat check.py", "grep -n tsc README.md", "shellcheck -V", "npx tsc -v", "eslint -v",
     "mypy -V", "npx tsc --init", "npx eslint --init", "bash test.sh --help", "sh ./verify.sh -h",
+    "npx hyperframes render", "npx --yes hyperframes@0.10.68 preview", "npx hyperframes check --help",
+    "npx hyperframes --version", "npx hyperframes render check", "ruff check --help", "vp build", "swift build",
+    // help and a list of the tests run none of them, wherever the flag stands
+    "swift test list", "swift test --package-path . list --filter A", "swift test last", "swift test --list-tests",
+    "swift test --package-path . -l", "swift test --package-path . --help", "swift test -c release -h",
+    "swift test --package-path . --show-codecov-path", "npx hyperframes check . --help", "npx hyperframes check ./p --json -h",
+    "python3 style.py check x.json --help", "python manage.py test shop --help", "python manage.py test shop -h",
+    "vp test list", "vp test run --help", "ruff check . --help", "go test -list . ./...", "npx playwright test --list",
+    "cargo test -- --list", "dotnet test --list-tests", "pytest tests --help", "npm test -- --help",
+    "bash scripts/check.sh all --help", "pytest --collect-only -q tests",
+    // the word is an operand, another program's subcommand or a later argument
+    "ls test", "grep -v test notes.txt", "git diff -- test", "do test ! -e x", "orca orchestration check",
+    "npx skills check", "cp style.py check", "docker cp x.py test", "cat style.py check", "echo check",
+    "./deploy.sh test", "bash deploy.sh test", "python3 deploy.py test", "node seed.js test",
+    "python3 main.py tests", "python3 main.py build check", "python3 main.py --mode check",
+    "python3 style.py check --help", "python3 - check", "python3 -c 'print(1)' check",
   ];
   for (const command of checks) assert.strictEqual(defaultVerify(command), true, `not read as a verify run: ${command}`);
   for (const command of others) assert.strictEqual(defaultVerify(command), false, `read as a verify run: ${command}`);
+});
+
+// Why a stop was nudged, in the message and in the log row: no check at all, a
+// check that files changed after, one started in the background whose result
+// nobody recorded, or a red one. "No verify command has run" was the only
+// wording for the first three, and wrong for two of them.
+const statRows = (box) => fs.readFileSync(path.join(box.claude, "luciazero-stats.log"), "utf8")
+  .trim().split("\n").map((line) => JSON.parse(line));
+
+test("a nudge says why it fired, and the log row keeps the reason", (t) => {
+  const box = sandbox(t);
+  const cases = [
+    ["no-check", /no verify command has run/, (s) => s.edit()],
+    ["no-check", /no verify command has run/, (s) => { s.edit(); s.run("ls test"); }],
+    ["changed-after-check", /files changed after/, (s) => { s.edit(); s.run("npm test"); s.edit(); }],
+    ["changed-after-check", /files changed after/, (s) => { s.run("npx hyperframes check"); s.edit(); }],
+    ["changed-after-check", /files changed after/, (s) => { s.run("npm test", { background: true }); s.edit(); }],
+    ["background-check", /in the background/, (s) => { s.edit(); s.run("npm test", { background: true }); }],
+    ["background-check", /in the background/, (s) => { s.run("npm test"); s.edit(); s.run("npm test", { background: true }); }],
+    ["failed-check", /failed/, (s) => { s.edit(); s.run("npm test", { failed: true }); }],
+    ["failed-check", /failed/, (s) => { s.edit(); s.run("npm test", { background: true }); s.run("npm test", { failed: true }); }],
+    // rerun in the background after a red: the last result is the unknown one
+    ["background-check", /in the background/, (s) => { s.edit(); s.run("npm test", { failed: true }); s.run("npm test", { background: true }); }],
+    // an edit while a check runs, which is then moved to the background: its
+    // result, when it comes, does not cover that edit
+    ["changed-after-check", /files changed after/, (s) => { s.edit(); s.run("npm test", { moved: true, during: s.edit }); }],
+    ["background-check", /in the background/, (s) => { s.edit(); s.run("npm test", { moved: true, during: s.look }); }],
+    ["changed-after-check", /files changed after/, (s) => { s.edit(); s.run("npm test", { background: true, during: s.edit }); }],
+    // its completion notice comes as a prompt, which starts a new turn
+    ["background-check", /in the background/, (s) => { s.edit(); s.run("npm test", { background: true }); s.prompt(); }],
+  ];
+  cases.forEach(([reason, says, act], n) => {
+    const cwd = path.join(box.box, `why${n}`);
+    const hook = (mode, extra = {}) => {
+      const r = node(box.env, [VERIFY, mode], JSON.stringify({ cwd, session_id: "s1", ...extra }));
+      if (mode !== "stop") assert.strictEqual(r.status, 0, r.stderr);
+      return r;
+    };
+    let calls = 0;
+    // file times are compared to the millisecond, so two events may not share one
+    const tick = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    act({
+      prompt: () => { tick(); hook("prompt", { prompt: "background task finished" }); },
+      edit: () => { tick(); hook("edit", { tool_name: "Edit", tool_input: { file_path: path.join(cwd, "a.js") } }); },
+      look: tick,
+      run: (command, { background, failed, moved, during } = {}) => {
+        tick();
+        const call = { tool_name: "Bash", tool_use_id: `c${calls += 1}`, tool_input: { command, ...(background && { run_in_background: true }) } };
+        hook("bash-start", call);
+        if (during) during();
+        if (moved) tick();
+        const response = moved && { tool_response: { stdout: "", backgroundTaskId: "b1", timedOutAfterMs: 1000 } };
+        hook(failed ? "bash-failure" : "bash", failed ? { ...call, error: "Exit code 1" } : { ...call, ...response });
+      },
+    });
+    const stop = hook("stop");
+    assert.strictEqual(stop.status, 2, `case ${n} (${reason}) did not nudge`);
+    assert.match(stop.stderr, says, `case ${n} (${reason})`);
+    if (reason !== "no-check") assert.doesNotMatch(stop.stderr, /no verify command has run/, `case ${n} (${reason})`);
+    const row = statRows(box).pop();
+    assert.strictEqual(row.event, "nudge");
+    assert.strictEqual(row.reason, reason, `case ${n}`);
+  });
+});
+
+test("a log row names the agent whose session stopped, and only a nudge has a reason", (t) => {
+  const box = sandbox(t);
+  for (const [agent, args] of [["claude", ["stop"]], ["codex", ["stop", "codex"]]]) {
+    const cwd = path.join(box.box, agent);
+    assert.strictEqual(node(box.env, [VERIFY, ...args], JSON.stringify({ cwd, session_id: "s1" })).status, 0);
+    const row = statRows(box).pop();
+    assert.strictEqual(row.event, "stop-clean");
+    assert.strictEqual(row.agent, agent);
+    assert.ok(!("reason" in row), "a clean stop carries a nudge reason");
+  }
+});
+
+// The default report covers 30 days, and a busy machine logs about 70 stops a
+// day: 250 rows were 13 days of it.
+test("the stats log keeps thousands of stops, and is still capped", (t) => {
+  const box = sandbox(t);
+  const log = path.join(box.claude, "luciazero-stats.log");
+  const event = JSON.stringify({ cwd: path.join(box.box, "cap"), session_id: "s1" });
+  fs.mkdirSync(box.claude, { recursive: true });
+  const count = (before) => {
+    fs.writeFileSync(log, Array.from({ length: before }, (_, i) => `2026-01-01T00:00 stop-clean p${i}\n`).join(""));
+    assert.strictEqual(node(box.env, [VERIFY, "stop"], event).status, 0);
+    return fs.readFileSync(log, "utf8").trimEnd().split("\n");
+  };
+  assert.strictEqual(count(3000).length, 3001, "a month of stops was cut");
+  const kept = count(4000);
+  assert.strictEqual(kept.length, 3000, "the log is not capped");
+  assert.strictEqual(JSON.parse(kept.pop()).event, "stop-clean", "the newest row was cut");
+  assert.match(kept.pop(), /p3999$/);
 });
 
 // An agent's scratch file in a temporary directory is not the project's code:

@@ -54,13 +54,20 @@ runtime.
 </p>
 <p align="center"><sub>Relay 6/6 is a mechanical protocol check; behavioral results are reported separately.</sub></p>
 
-**This checkout is the 3.2.0 tree.** The manifests and the top
+**This checkout is the 3.2.1 tree.** The manifests and the top
 [changelog](CHANGELOG.md) entry agree, and this document describes that source.
 
-- 3.2.0 adds `/ship`, the fourteenth skill: one request commits, pushes and
-  deploys verified work, after a preflight of the repository, branch, working
-  tree, upstream and commit identity. Deploy targets come from a `.ship.json`
-  at the repository root, and a production target waits for a yes.
+- **Coming in 4.0.0:** `/plan`, `/show`, `/discipline-report`, `/lucia-chat`,
+  `/lucia-bus` and `/imouto-mode` leave the default set. They still work in
+  3.2.1; the [changelog](CHANGELOG.md#321---2026-12-25) says where each one
+  goes.
+- 3.2.1 makes the stop hook say why it nudges, stops recording a check that
+  moved to the background as green, and recognizes more check commands.
+  `luciazero discipline` shows the dates its log covers and the reason for
+  each nudge.
+- 3.2.0 added `/ship`, the fourteenth skill: one request commits, pushes and
+  deploys verified work after a preflight, and a production target waits for
+  a yes.
 - 3.1.0 let `LUCIAZERO_VERIFY_CMD` take one command per line and count a
   verify run behind a `cd`, a wrapper or an assignment, made a strict verify
   timeout say so, and gave the checkout-only Agent Bus beta `lucia stop` and
@@ -356,7 +363,9 @@ instead of trusting an earlier run. Pick either this plugin or
 `codex plugin marketplace upgrade luciazero`, remove with
 `codex plugin remove luciazero@luciazero`. Codex also refreshes a Git
 marketplace on its own, so restart a long-running Codex session after an
-update.
+update. An update that changes the plugin also makes Codex hold its hooks back
+until you trust them again: open Codex and answer its "Hooks need review"
+prompt. `codex exec` does not ask, it only reports the hooks as failed.
 
 </details>
 

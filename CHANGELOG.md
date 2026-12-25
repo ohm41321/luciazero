@@ -7,6 +7,25 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-25
+
+**Codex plugin users:** after this update Codex holds the plugin's hooks back
+until you trust them again. Open Codex and answer its "Hooks need review"
+prompt; until then nothing tracks verify runs.
+
+### Deprecated
+
+- **Six commands leave the default set in 4.0.0.** They all still work in
+  3.2.1. Update shortcuts and prompts that call them before you upgrade:
+  - `/plan` becomes a planning checklist in `/ready`.
+  - `/show` becomes an evidence guide in `/done`.
+  - `/discipline-report` becomes a report-only request to `/retro`. The
+    `luciazero discipline` command stays.
+  - `/lucia-chat` becomes a guide in the Agent Bus documentation. The `lucia`
+    commands stay.
+  - `/lucia-bus` and `/imouto-mode` become optional skills to install
+    separately.
+
 ### Added
 
 - **A stop nudge says why it fired.** Every unverified edit used to get "no

@@ -7,6 +7,47 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **A stop nudge says why it fired.** Every unverified edit used to get "no
+  verify command has run since the last edit", also when a check had run and
+  files changed after it, or when the check was started in the background and
+  its result reached no hook. Those two now have their own message. The
+  `nudge` row in `luciazero-stats.log` keeps the reason (`no-check`,
+  `changed-after-check`, `background-check` or `failed-check`), and every row
+  names the agent that stopped (`claude` or `codex`).
+- **`luciazero discipline` shows what its log really holds**: the dates of
+  the first and last stop, how much of the period that is when it is less,
+  stops and nudges per agent, and nudges per reason. In `--json` these are
+  the new keys `data`, `agents` and `nudge_reasons`. Rows written before this
+  version count as `unknown`.
+
+### Changed
+
+- The stop hook counts `npx hyperframes check` and `lint`, `vp check`, `test`
+  and `lint`, `swift test`, Django's `manage.py test`, and a script told to
+  check by the word right after its name (`python style.py check`) as verify
+  runs, and reads the tool behind a version (`npx eslint@9 .`). `test` after
+  any other script does not count: it is an environment in `./deploy.sh test`.
+- A test runner asked only for help or for the names of its tests no longer
+  counts, wherever the flag stands: `pytest tests --help`, `pytest
+  --collect-only`, `cargo test -- --list`, `swift test list`.
+- `luciazero discipline` recommends a verify command only for nudges that
+  logged `no-check`. Nudges with no reason on record are reported as that,
+  with no cause.
+- `luciazero-stats.log` keeps up to 4,000 stops and then the newest 3,000,
+  instead of 500 and 250. 250 stops held 13 days of a report that covers 30.
+  An older copy of the hook writing to the same log (a Codex plugin that is
+  not updated yet) still cuts it to 250.
+
+### Fixed
+
+- **A check that Claude Code moved to the background is no longer recorded as
+  green.** A foreground command that runs past its timeout, or that the user
+  sends to the background, returns with a task id and no result; the hook took
+  that for a pass and stayed quiet. It is now treated like a check started
+  with `run_in_background`.
+
 ## [3.2.0] - 2026-11-30
 
 ### Added

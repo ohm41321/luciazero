@@ -1,5 +1,71 @@
 # Experiment log
 
+## 2026-12-25 — which stop nudges were wrong, and what the hook should count (measurement, then change)
+
+question: do stop nudges fire on work that was checked, and which rule would
+fix that without making the hook miss real gaps?
+
+method: every stop nudge in one person's local Claude Code transcripts
+outside this repository, 2026-10 to 2026-12 (260 nudges, forks deduplicated).
+For each one: the Bash calls after the last Edit or Write of code, read with
+the hook's own detector. The 34 where a check had run and no later command
+named a code file were read by hand. Then the old and the new detector were
+run on all 39,219 distinct Bash calls. One reader, who also wrote the rule.
+
+result:
+- All 260 were rule 1 (unverified). None was the red nudge.
+- 110 came after a check the hook knew; 150 had none it recognized. Of those
+  150, 33 had run one the new rule counts: 30 in the foreground without an
+  error, 3 in the background. 26 of the 30 ran more commands afterwards, so
+  not all 30 would have been quiet.
+- The 34 read by hand:
+
+| cause | nudges |
+|---|---|
+| the hook installed then did not know `npm run check` (counted since 2026-11-03) | 8 |
+| the check was started in the background, no result on record | 6 |
+| a subagent of the session edited or ran commands after the check | 6 |
+| publish copy in a `.txt` changed after the check (counted on purpose) | 3 |
+| git moved the tree after the check (`revert`, `switch` and `pull`) | 2 |
+| another program ran in the check's own command or after it, order or writer unknown | 9 |
+
+- So 9 of the 34 (26.5%) have no proven cause. That is a share of the unclear
+  cases, not a false-positive rate for the hook: the other 226 nudges were
+  sorted by script, not read.
+- New detector: 365 more commands counted, none lost. Every new form was a real
+  check: `hyperframes check` or `lint`, `vp check` or `test`, `swift test`,
+  and a script followed by `check` or `lint`.
+- The wide rule, any program followed by `check`, `test`, `lint`, `verify` or
+  `validate`, also took in `orca orchestration check` (64 calls, reads
+  messages), `ls test`, `grep -v test` and `git diff -- test`.
+- The opposite error: Claude Code had moved 49 foreground checks to the
+  background (timeout, or the user asked), and the hook recorded each as green
+  with no result. In 25 of them code had been edited and no later foreground
+  check ran in the same turn, so up to 25 nudges were missing.
+- Of all 260, 6 followed nothing but a subagent's edits and 2 nothing but its
+  shell commands.
+- The report covered 13 of its 30 days, because the log kept 250 rows. Its
+  31 nudges were all from Codex. Of 565 stops by Claude under Orca since
+  2026-12-12, 556 have no row, probably because those sessions wrote to a
+  per-profile config directory that was later replaced; that cause is not
+  proven. Nothing in the report said either.
+
+verdict: PASS for the narrow rule, for naming the reason and for recording
+nothing when a check was moved to the background. NULL for a
+subagent rule and for adding `cmp` and `diff` to the programs that write
+nothing: too few cases to pay for another rule.
+
+decision: count the named tools and the script subcommands, but not `test`
+after a script's name except for `manage.py`: it is an environment in
+`./deploy.sh test`, and an uncounted check costs one nudge while a wrongly
+counted one hides a gap. Give an unverified
+stop one of three messages and log the reason and the agent. Keep 4,000 rows.
+The other nine stay nudged: when the order is unknown, an extra nudge is
+cheaper than a quiet gap.
+
+not measured: whether agents act on the new messages better than on the old
+one, and Codex nudges by reason. The new log fields will show the second.
+
 ## 2026-11-25 — parallel agentd modules and discipline-tier mutation runs
 
 question: the full tier took 194-304 s on macOS. Which gates set the wall

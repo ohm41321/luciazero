@@ -43,6 +43,12 @@ function projectId(projectPath) {
   return crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 12);
 }
 
+// Rows written before 3.2.1 say neither who stopped nor why a nudge fired;
+// those, and a word this reader does not know, are "unknown", never guessed.
+const AGENTS = ["claude", "codex"];
+const REASONS = ["no-check", "changed-after-check", "background-check", "failed-check"];
+const known = (values, value) => (values.includes(value) ? value : "unknown");
+
 function parseLine(line) {
   const trimmed = line.trim();
   if (!trimmed) return null;
@@ -79,6 +85,8 @@ function parseLine(line) {
       project: row.project,
       projectId: row.project_id,
       verifyMode: ["regex", "exact", "strict"].includes(row.verify_mode) ? row.verify_mode : "unknown",
+      agent: known(AGENTS, row.agent),
+      reason: known(REASONS, row.reason),
       telemetry,
       legacy: false,
     };
@@ -93,6 +101,8 @@ function parseLine(line) {
     project: match[3],
     projectId: `legacy-${crypto.createHash("sha256").update(match[3]).digest("hex").slice(0, 12)}`,
     verifyMode: "unknown",
+    agent: "unknown",
+    reason: "unknown",
     telemetry: null,
     legacy: true,
   };
@@ -112,11 +122,18 @@ const cutoff = new Date(options.now.valueOf() - options.days * 86400 * 1000);
 let malformed = 0;
 let legacyRecords = 0;
 let rows = [];
+// The span the log holds, whatever the period or project asked for: rows older
+// than its first one were rotated out, or never written.
+let first = null;
+let last = null;
 for (const line of content.split(/\r?\n/)) {
   const row = parseLine(line);
   if (!row) continue;
   if (row.malformed) { malformed += 1; continue; }
-  if (row.timestamp < cutoff || row.timestamp > options.now) continue;
+  if (row.timestamp > options.now) continue;
+  if (first === null || row.timestamp < first) first = row.timestamp;
+  if (last === null || row.timestamp > last) last = row.timestamp;
+  if (row.timestamp < cutoff) continue;
   if (row.legacy) legacyRecords += 1;
   rows.push(row);
 }
@@ -130,6 +147,9 @@ if (options.project) {
 
 const counts = { "stop-clean": 0, nudge: 0, "strict-block": 0 };
 const modes = { regex: 0, exact: 0, strict: 0, unknown: 0 };
+const agents = Object.fromEntries([...AGENTS, "unknown"].map((name) => [name, { stops: 0, nudges: 0 }]));
+let uncheckedByRegex = 0; // nudges with no check, in a session that detects checks by regex
+const reasons = Object.fromEntries([...REASONS, "unknown"].map((name) => [name, 0]));
 const telemetry = {
   measured_turns: 0, turn_ms: 0, bash_ms: 0, non_bash_ms: 0,
   bash_count: 0, verify_count: 0, skill_count: 0,
@@ -139,6 +159,12 @@ const projects = new Map();
 for (const row of rows) {
   counts[row.event] += 1;
   modes[row.verifyMode] = (modes[row.verifyMode] || 0) + 1;
+  agents[row.agent].stops += 1;
+  if (row.event === "nudge") {
+    agents[row.agent].nudges += 1;
+    reasons[row.reason] += 1;
+    if (row.reason === "no-check" && row.verifyMode === "regex") uncheckedByRegex += 1;
+  }
   if (row.telemetry) {
     telemetry.measured_turns += 1;
     telemetry.turn_ms += row.telemetry.turn_ms;
@@ -171,14 +197,28 @@ const topNudged = [...projects.values()]
   .filter((item) => item.nudges > 0)
   .sort((a, b) => b.nudges - a.nudges || a.project_id.localeCompare(b.project_id));
 const recommendations = [];
-if (counts.nudge > 0) {
-  if (modes.regex > 0) {
+// A recommendation speaks only for the nudges that logged its reason.
+const unchecked = reasons["no-check"];
+if (unchecked > 0) {
+  if (uncheckedByRegex > 0) {
     recommendations.push(
-      `Likely: establish a fast repo-owned verify command and run it after edits. ${counts.nudge} nudge(s) occurred, including sessions using regex detection; set LUCIAZERO_VERIFY_CMD only after the command is proven.`
+      `Likely: establish a fast repo-owned verify command and run it after edits. ${unchecked} nudge(s) came with no recognized check, ${uncheckedByRegex} of them in sessions using regex detection; set LUCIAZERO_VERIFY_CMD only after the command is proven.`
     );
   } else {
-    recommendations.push(`Likely: make the configured verify command faster or easier to run; ${counts.nudge} edit session(s) ended without a recognized later verification.`);
+    recommendations.push(`Likely: make the configured verify command faster or easier to run; ${unchecked} edit session(s) ended without a recognized later verification.`);
   }
+}
+if (reasons["changed-after-check"] > 0) {
+  recommendations.push(`Run the verify command last: ${reasons["changed-after-check"]} nudge(s) came after a check that files changed after.`);
+}
+if (reasons["background-check"] > 0) {
+  recommendations.push(`Read a background check's result before stopping: ${reasons["background-check"]} nudge(s) came while its result was not on record.`);
+}
+if (reasons["failed-check"] > 0) {
+  recommendations.push(`Fix the red check or hand it back as red: ${reasons["failed-check"]} nudge(s) came after a check that failed.`);
+}
+if (reasons.unknown > 0) {
+  recommendations.push(`${reasons.unknown} nudge(s) have no reason on record; the log says that they happened, not why.`);
 }
 if (counts["strict-block"] > 0) {
   recommendations.push(`Investigate the configured strict command: it returned red at ${counts["strict-block"]} stop attempt(s).`);
@@ -198,12 +238,19 @@ const report = {
   schema: 1,
   generated_at: options.now.toISOString(),
   period: { days: options.days, from: cutoff.toISOString(), to: options.now.toISOString() },
+  data: {
+    first: first && first.toISOString(),
+    last: last && last.toISOString(),
+    covers_period: first !== null && first <= cutoff,
+  },
   filter: { project: options.project },
   source: options.log,
   records: total,
   malformed_records_ignored: malformed,
   legacy_records: legacyRecords,
   outcomes: counts,
+  nudge_reasons: reasons,
+  agents,
   verify_modes: modes,
   telemetry,
   top_nudged_projects: topNudged,
@@ -221,12 +268,28 @@ function percent(value) {
 
 console.log("=== Luciazero Discipline Report ===");
 console.log(`Period: Last ${options.days} days (${total} session stops)`);
+if (first === null) {
+  console.log("Data:   the log holds no stops");
+} else {
+  const day = (date) => date.toISOString().slice(0, 10);
+  const held = Math.max(0, (options.now - first) / 86400000).toFixed(1);
+  console.log(`Data:   ${day(first)} to ${day(last)}${first <= cutoff ? ""
+    : `, so only the last ${held} of ${options.days} days; earlier stops are not in the log`}`);
+}
 if (options.project) console.log(`Project filter: ${options.project}`);
 console.log("");
 console.log("Stop Outcomes:");
 console.log(`  Clean stops:   ${String(counts["stop-clean"]).padStart(5)} (${percent(counts["stop-clean"])})`);
 console.log(`  Nudges:        ${String(counts.nudge).padStart(5)} (${percent(counts.nudge)})`);
 console.log(`  Strict blocks: ${String(counts["strict-block"]).padStart(5)} (${percent(counts["strict-block"])})`);
+const named = (entries) => entries.map(([name, text]) => `${name} ${text}`).join(", ");
+const seen = Object.entries(agents).filter(([, item]) => item.stops > 0);
+if (seen.length) {
+  console.log(`  By agent:      ${named(seen.map(([name, item]) => [name, `${item.stops} (${item.nudges} nudged)`]))}`);
+}
+if (counts.nudge > 0) {
+  console.log(`  Nudge reasons: ${named(Object.entries(reasons).filter(([, count]) => count > 0))}`);
+}
 console.log("");
 console.log("Latency Telemetry:");
 if (telemetry.measured_turns === 0) {

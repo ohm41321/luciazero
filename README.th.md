@@ -531,9 +531,9 @@ Agent Bus daemon ไม่อยู่ใน npm payload และ `npx luciazer
 - โดย default hook นับคำสั่งเป็น verify จากโปรแกรมที่มันรันจริง ได้แก่
   test runner (`pytest`, `npm test`, `node --test`, `go test`, `./test.sh`),
   type checker (`tsc`, `mypy`), linter (`eslint`, `ruff check`, `shellcheck`)
-  และ check script ของ project (`npm run check`,
-  `python scripts/check-site.py`) การอ่านไฟล์ test ไม่นับ การรันโปรแกรมด้วย
-  `--help` หรือ `--version` อย่างเดียวก็ไม่นับ การแก้ไฟล์ใน temporary directory
+  check script ของ project (`npm run check`, `python scripts/check-site.py`,
+  `./manage.py test`) และ `npx hyperframes check` การอ่านไฟล์ test ไม่นับ การขอดู
+  `--help`, `--version` หรือแค่รายชื่อ test (`pytest --collect-only`) ก็ไม่นับ การแก้ไฟล์ใน temporary directory
   ที่อยู่นอก project และไม่อยู่ใน git work tree เช่น scratchpad ของ agent
   ไม่ปลุก nudge
 - ไฟล์ที่คำสั่ง shell แก้ (`sed -i`, heredoc, formatter, commit hook) นับเป็น edit
@@ -545,6 +545,10 @@ Agent Bus daemon ไม่อยู่ใน npm payload และ `npx luciazer
 - ถ้า verify ล่าสุดของ edit ใน session นั้นล้ม หรือหาคำสั่งไม่เจอ stop จะถูกเตือน
   หนึ่งครั้งเช่นกัน จนกว่าจะมีรอบที่ผ่าน เฉพาะ Claude Code: Codex ส่ง output ของคำสั่ง
   ให้ hook แต่ไม่บอกว่าผ่านหรือไม่
+- ข้อความเตือนบอกสาเหตุ: ยังไม่มี check รันเลย, มีไฟล์เปลี่ยนหลัง check เริ่ม,
+  check ถูกสั่งแบบ background จึงไม่มีผลบันทึกไว้ หรือ check ล้ม
+  `luciazero discipline` นับ nudge แยกตามสาเหตุและตาม agent พร้อมบอกช่วงวันที่
+  ที่ log มีข้อมูลจริง
 - ถ้าต้องการนับเฉพาะคำสั่ง verify ของ repo เอง ให้ตั้ง `LUCIAZERO_VERIFY_CMD` ใน
   personal settings บรรทัดละหนึ่งคำสั่ง (`./test.sh --fast` และ `./test.sh`)
   คำสั่งจะนับเมื่อมันรันหนึ่งในนั้น รวมถึงเมื่อมี `cd`, wrapper อย่าง `timeout`

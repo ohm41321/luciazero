@@ -545,12 +545,13 @@ and `luciazero-agentd service install` runs the daemon under launchd, systemd
 - By default the hook counts a command as a verify run by the program it
   runs. That covers test runners (`pytest`, `npm test`, `node --test`,
   `go test`, `./test.sh`), type checkers (`tsc`, `mypy`), linters (`eslint`,
-  `ruff check`, `shellcheck`) and a project's own check scripts
-  (`npm run check`, `python scripts/check-site.py`). Reading a test file does
-  not count, and neither does running a program with only `--help` or
-  `--version`. Editing a file in a temporary directory outside your project
-  and outside any git work tree, such as an agent's scratchpad, does not
-  re-arm the nudge.
+  `ruff check`, `shellcheck`), a project's own check scripts
+  (`npm run check`, `python scripts/check-site.py`, `./manage.py test`) and
+  `npx hyperframes check`. Reading a test file does not count, and neither
+  does asking a program for its `--help` or `--version`, or a test runner for
+  the names of its tests (`pytest --collect-only`, `cargo test -- --list`).
+  Editing a file in a temporary directory outside your project and outside any
+  git work tree, such as an agent's scratchpad, does not re-arm the nudge.
 - A file a shell command changes (`sed -i`, a heredoc, a formatter, a commit
   hook) counts as an edit too. Before each verify run and at stop the hook
   asks git which files changed while one of the session's own shell commands
@@ -562,6 +563,10 @@ and `luciazero-agentd service install` runs the daemon under launchd, systemd
 - A stop whose last verify of the session's edits failed, or could not find
   its command, is nudged once too, until a run passes. Claude Code only:
   Codex gives hooks a command's output but not whether it passed.
+- The nudge says which it was: no check ran, files changed after the check
+  started, the check went to the background and its result is not on record,
+  or it failed. `luciazero discipline` counts nudges by that reason and by
+  agent, and shows the dates its log really covers.
 - To count only the repo's own verify commands, set `LUCIAZERO_VERIFY_CMD` in
   personal settings, one command per line (`./test.sh --fast` and
   `./test.sh`). A command counts when it runs one of them, after a `cd`, a

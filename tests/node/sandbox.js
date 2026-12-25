@@ -38,7 +38,8 @@ function sandbox(t) {
     TMP: dirs.tmp,
     LUCIAZERO_SERVICE_ROOT: dirs.services,
   });
-  if (t) t.after(() => fs.rmSync(box, { recursive: true, force: true }));
+  // Windows can hold an .exe for a moment after it exits (EBUSY on unlink).
+  if (t) t.after(() => fs.rmSync(box, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   return { ...dirs, env };
 }
 

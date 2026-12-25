@@ -53,13 +53,17 @@ Luciazero เป็นชั้น verification และ handoff สำหร�
 </p>
 <p align="center"><sub>Relay 6/6 เป็นการตรวจ protocol ด้วยเครื่อง ส่วนผลด้านพฤติกรรมรายงานแยกต่างหาก</sub></p>
 
-**checkout นี้คือ tree ของ 3.2.0** manifest กับรายการบนสุดใน
+**checkout นี้คือ tree ของ 3.2.1** manifest กับรายการบนสุดใน
 [changelog](CHANGELOG.md) ตรงกัน และเอกสารนี้อธิบาย source นั้น
 
+- **จะเปลี่ยนใน 4.0.0:** `/plan`, `/show`, `/discipline-report`, `/lucia-chat`,
+  `/lucia-bus` และ `/imouto-mode` จะออกจากชุดหลัก ใน 3.2.1 ยังใช้ได้ครบ
+  [changelog](CHANGELOG.md#321---2026-12-25) บอกว่าแต่ละตัวย้ายไปที่ไหน
+- 3.2.1 ให้ stop hook บอกเหตุผลที่เตือน, ไม่บันทึก check ที่ถูกย้ายไป
+  background ว่าผ่าน และรู้จักคำสั่ง check มากขึ้น ส่วน `luciazero discipline`
+  แสดงช่วงวันที่ log ครอบคลุมและเหตุผลของการเตือนแต่ละครั้ง
 - 3.2.0 เพิ่ม `/ship` เป็น skill ตัวที่ 14: คำขอเดียว commit, push และ deploy
-  งานที่ verify แล้ว หลัง preflight ตรวจ repository, branch, working tree,
-  upstream และ identity ของ commit โดย target สำหรับ deploy มาจาก `.ship.json`
-  ที่ root ของ repository และ target production รอคำยืนยัน
+  งานที่ verify แล้วหลัง preflight และ target production รอคำยืนยัน
 - 3.1.0 ให้ `LUCIAZERO_VERIFY_CMD` ใส่ได้บรรทัดละหนึ่งคำสั่งและนับ verify ที่รัน
   หลัง `cd`, wrapper หรือ assignment, ให้ strict verify ที่ timeout บอกว่า
   timeout และเพิ่ม `lucia stop` กับ daemon หนึ่งตัวต่อ state directory ให้
@@ -347,6 +351,9 @@ strict gate จะรันคำสั่งของมันตอน stop �
 `codex plugin marketplace upgrade luciazero` ถอนด้วย
 `codex plugin remove luciazero@luciazero` Codex ยัง refresh Git marketplace
 เองด้วย จึงควรเริ่ม session ของ Codex ที่เปิดค้างไว้ใหม่หลังอัปเดต
+เมื่ออัปเดตแล้ว plugin เปลี่ยน Codex จะไม่รัน hook จนกว่าคุณจะอนุมัติอีกครั้ง
+ให้เปิด Codex แล้วตอบหน้าจอ "Hooks need review" ส่วน `codex exec` จะไม่ถาม
+แต่จะแสดงว่า hook ล้มเหลว
 
 </details>
 

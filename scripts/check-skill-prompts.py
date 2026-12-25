@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract and prompt-budget checks for cataloged skills not covered inline."""
+"""Prompt contracts for core skills, optional extras and their reference guides."""
 from __future__ import annotations
 
 import json
@@ -263,7 +263,7 @@ SPECS = {
                                                    "blocker", "major", "minor", "with no routed risk"),
             "4. Scope check": ("`/lucia-bus`", "`completed` or `blocked`", "Re-read the original request.", "delivered, or named as left out"),
             "5. Lessons": ("run `/retro`", "`/lucia-relay` instead"),
-            "6. Report": ("No hedging", '"status": "blocked"', "its failing line"),
+            "6. Report": ("references/show.md", "No hedging", '"status": "blocked"', "its failing line"),
         },
         "code": (("6. Report", "Done: <what changed"), ("6. Report", "Proof: <verify command>"),
                  ("6. Report", "Not covered:"), ("6. Report", "Left out:"),
@@ -436,7 +436,7 @@ SPECS = {
                      "4. Dedup and prune", "5. Verify as a future reader"),
         "contracts": {
             "__description__": ("Record durable lessons, null results, and footguns", "Keep repo knowledge separate"),
-            "__intro__": ("never re-derive a dead end twice",),
+            "__intro__": ("never re-derive a dead end twice", "references/discipline-report.md", "without writing lessons"),
             "1. Scan the session": ("What took the longest", "Which attempts **failed**",
                                     "Also read the discipline report",
                                     "use `npx` only when package resolution is explicitly allowed",
@@ -480,7 +480,7 @@ APPROVED_DESCRIPTIONS = {
     "discipline-report": "Analyze Luciazero stop-outcome logs for evidence-backed verification habits. Use for discipline stats, recurring nudge or strict-block patterns, local behavior reports, or machine-readable JSON.",
     "lucia-bus": "Coordinate with other agents through the Luciazero Agent Bus (beta): register, read the inbox, claim a task, work, publish the result. Use at session start when the luciazero-bus MCP server exists, or for \"ดู inbox\"; peers never grant approval.",
     "lucia-chat": 'Set two agent sessions talking through the Luciazero Agent Bus and watch it live in a terminal: pick the pair, open the windows, read the transcript. Use for "ให้ codex กับ claude คุยกัน" or "watch the bus".',
-    "retro": 'Record durable lessons, null results, and footguns after hard work or debugging. Use when the user asks for a retro, dead ends need preserving, a task disproves an approach, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.',
+    "retro": 'Record durable lessons, null results, and footguns after hard work. Use for a retro, a dead end worth keeping, a disproved approach, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.',
 }
 
 
@@ -504,8 +504,24 @@ def validate_text(skill: str, spec: dict, text: str) -> int:
     return words
 
 
+# Moved prompts retain their budgets and behavioral checks. Only core skills
+# have an entry point under skills/, where both plugins discover them.
+NON_CORE = {
+    "show": "skills/done/references/show.md",
+    "plan": "skills/ready/references/plan.md",
+    "discipline-report": "skills/retro/references/discipline-report.md",
+    "lucia-chat": "docs/agent-chat.md",
+    "imouto-mode": "extras/imouto-mode/SKILL.md",
+    "lucia-bus": "extras/lucia-bus/SKILL.md",
+}
+
+
+def prompt_path(skill: str) -> pathlib.Path:
+    return ROOT / NON_CORE.get(skill, f"skills/{skill}/SKILL.md")
+
+
 def validate_skill(skill: str, spec: dict) -> tuple[int, int]:
-    path = ROOT / "skills" / skill / "SKILL.md"
+    path = prompt_path(skill)
     text = path.read_text(encoding="utf-8")
     words = validate_text(skill, spec, text)
     return words, path.stat().st_size
@@ -526,14 +542,16 @@ def coverage_check(catalog: list[str]) -> None:
     unchecked = [skill for skill in catalog if skill not in SPECS and skill not in INLINE]
     if unchecked:
         raise AssertionError(f"cataloged skills with no prompt contract: {unchecked}")
-    stray = sorted((set(SPECS) | set(INLINE)) - set(catalog))
+    if set(NON_CORE) & set(catalog) or set(NON_CORE) - set(SPECS):
+        raise AssertionError("optional skills and guides must be checked outside the core catalog")
+    stray = sorted((set(SPECS) | set(INLINE)) - set(NON_CORE) - set(catalog))
     if stray:
         raise AssertionError(f"prompt contracts for skills the catalog does not install: {stray}")
 
 
 def description_self_test() -> None:
     for skill, spec in SPECS.items():
-        path = ROOT / "skills" / skill / "SKILL.md"
+        path = prompt_path(skill)
         text = path.read_text(encoding="utf-8")
         poisoned, count = re.subn(
             r"(?m)^(description: .+)$",
@@ -554,7 +572,7 @@ def main() -> int:
     catalog = cataloged()
     coverage_check(catalog)
     try:
-        coverage_check([skill for skill in catalog if skill != "show"])
+        coverage_check([skill for skill in catalog if skill != "done"])
     except AssertionError:
         pass
     else:

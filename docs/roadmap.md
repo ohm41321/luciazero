@@ -140,7 +140,7 @@ fingerprints, and reports mismatched failure evidence as unassessable.
 
 ### R02 — Chat skill describes pre-nudge behavior and misattributes wait [Confirmed]
 
-Sources: `skills/lucia-chat/SKILL.md:61-101`,
+Sources: `docs/agent-chat.md`,
 `agentd/luciazero_agentd/__main__.py` (`cmd_run`, `_run_with_nudge`).
 The skill requires three terminals and says delivery acknowledgement waits for
 a human-started turn, even though its recommended `run` can use a nudge proxy.
@@ -176,7 +176,7 @@ offers `luciazero relay`. Discipline documents local PATH and checkout/package
 fallbacks, and reports offline unavailability for other layouts. The original
 finding and acceptance rationale follow for traceability.
 
-Sources: `skills/discipline-report/SKILL.md:12`,
+Sources: `skills/retro/references/discipline-report.md:12`,
 `skills/lucia-relay/SKILL.md`, `install-codex.sh:121-153`.
 Discipline's fallback resolves `../../bin/luciazero.js` relative to the skill.
 That matches checkout/package layout but is not guaranteed for individually
@@ -229,7 +229,7 @@ scope and local omissions explicitly.
 
 ### R05 — Scope missing-capability stops and preserve prior authorization [Proposal]
 
-Sources: `skills/lucia-bus/SKILL.md:11,67-69`, `skills/plan/SKILL.md`,
+Sources: `extras/lucia-bus/SKILL.md:11,67-69`, `skills/ready/references/plan.md`,
 `claude/luciazero.md:9` (rule 9 is under Autonomy).
 
 Say that unavailable Bus tools stop Bus operations, while authorized local
@@ -584,8 +584,8 @@ where its classification no longer depends on the interpreter. Verified on
 
 ### R23 — Imouto is presented as a mode but is a one-invocation voice [Confirmed contract gaps, Investigate interaction, P2]
 
-Sources: `skills/imouto-mode/SKILL.md`,
-`skills/imouto-mode/agents/openai.yaml`, and the installed Caveman plugin's
+Sources: `extras/imouto-mode/SKILL.md`,
+`extras/imouto-mode/agents/openai.yaml`, and the installed Caveman plugin's
 `plugin.json`, `caveman-activate.js`, and `caveman-mode-tracker.js`. The OpenAI
 YAML is interface metadata and is not evidence of Claude Code behavior.
 

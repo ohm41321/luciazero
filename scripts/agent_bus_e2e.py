@@ -395,7 +395,7 @@ RESTART_BEFORE_TURN = 4  # 1-based: between the finding and the fix
 
 
 # --------------------------------------------------------------- live turns
-SKILL_TEXT = (ROOT / "skills" / "lucia-bus" / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[-1].strip()
+SKILL_TEXT = (ROOT / "extras" / "lucia-bus" / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[-1].strip()
 
 
 def live_prompt(agent_id: str, worktree: Optional[Path], goal: str) -> str:

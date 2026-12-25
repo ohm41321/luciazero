@@ -1,0 +1,7 @@
+# Former default skills. Only a matching managed snapshot proves ownership.
+show
+imouto-mode
+plan
+lucia-bus
+lucia-chat
+discipline-report

@@ -49,8 +49,7 @@ accepts the named risk. A `minor` may be deferred only when reported.
 ## 4. Scope check
 
 Re-read the original request. Every item is delivered, or named as left out with
-a reason. Never drop scope silently. A bus task you claimed through
-`/lucia-bus` must be `completed` or `blocked`, with its result published,
+a reason. Publish each claimed `/lucia-bus` result as `completed` or `blocked`
 unless the user cancelled it.
 
 ## 5. Lessons
@@ -59,6 +58,8 @@ For a dead end, footgun, or disproved approach, run `/retro`. If unfinished
 state must transfer, use `/lucia-relay` instead.
 
 ## 6. Report
+
+For complex changes, [map the evidence](references/show.md).
 
 ```
 Done: <what changed, one line>

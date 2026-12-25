@@ -434,9 +434,19 @@ remove_legacy_tree() {
     echo "  !!  ${LT_LABEL} has a symlinked parent; left untouched" >&2
   elif same_tree "${LT_DST}" "${LT_SNAPSHOT}"; then
     rm -rf "${LT_DST}" "${LT_SNAPSHOT}"
-    echo "  ok  migrated ${LT_LABEL}"
+    if [ "${5:-}" = retire-snapshot ]; then
+      echo "  ok  removed ${LT_LABEL} (no longer a default skill)"
+      RETIRED_REMOVED=1
+    else
+      echo "  ok  migrated ${LT_LABEL}"
+    fi
   else
     echo "  !!  ${LT_LABEL} is customized or not Luciazero-owned; left untouched" >&2
+    # An opt-in copy can be byte-identical to the old default. Relinquish
+    # ownership now so a later update cannot mistake it for that default.
+    if [ "${5:-}" = retire-snapshot ] && [ ! -L "${LT_SNAPSHOT}" ]; then
+      rm -rf "${LT_SNAPSHOT}"
+    fi
   fi
 }
 
@@ -503,6 +513,19 @@ while IFS= read -r SKILL; do
     "skills/${SKILL}"
   echo "  ok  skills/${SKILL}"
 done < <(skill_inventory)
+
+# Leave independent installs (including opt-in extras) alone.
+RETIRED_REMOVED=0
+while IFS= read -r SKILL; do
+  SNAPSHOT="${MANAGED_DIR}/skills/${SKILL}"
+  if [ -f "${SNAPSHOT}/SKILL.md" ] && [ ! -L "${MANAGED_DIR}" ]; then
+    remove_legacy_tree "${CLAUDE_DIR}/skills/${SKILL}" "${SNAPSHOT}" "skills/${SKILL}" "" retire-snapshot
+  fi
+done < <(catalog "${SRC}/migrations/retired-skills.txt")
+if [ "${RETIRED_REMOVED}" = 1 ]; then
+  echo "      where each one went, and how to install the optional ones:"
+  echo "      https://github.com/ohm41321/luciazero/blob/main/extras/README.md"
+fi
 
 # v2.3 migration: remove only the untouched /luciazero-bootstrap compatibility
 # alias from older installs. Customized copies remain user data.
@@ -740,6 +763,7 @@ AGENT_SUMMARY="$(catalog "${SRC}/claude/agents/catalog.txt" | awk 'BEGIN{s=""} {
 echo "Skills: ${SKILL_SUMMARY}. Agents: ${AGENT_SUMMARY}."
 if [ -f "${SRC}/agentd/luciazero_agentd/__init__.py" ] && [ -x "${AGENTD_BIN_DIR}/lucia" ] \
   && [ "$(launcher_kind "${AGENTD_BIN_DIR}/lucia")" != foreign ]; then
+  echo "For inbox commands, install the lucia-bus skill for each agent first (extras/README.md)."
   echo "Agent Bus: lucia claude in one window, lucia codex in another (${AGENTD_BIN_DIR}/lucia)."
   echo "           the long name luciazero-agentd answers to every subcommand as before."
 elif [ -f "${SRC}/agentd/luciazero_agentd/__init__.py" ] && [ -x "${AGENTD_LAUNCHER}" ] \

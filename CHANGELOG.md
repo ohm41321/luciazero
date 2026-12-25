@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Breaking changes
+
+- The default set now has eight skills.
+  Planning and evidence maps move to the guides in `ready` and `done`.
+  Use `retro` or `luciazero discipline` for reports and the Agent Bus chat
+  guide for two sessions. Install `lucia-bus` and `imouto-mode` separately.
+  Classic upgrades remove only unchanged copies with matching installation
+  snapshots, name each one they remove and link to the guide.
+  [Migration and optional installs](extras/README.md).
 
 ## [3.2.1] - 2026-12-25
 

@@ -1,5 +1,9 @@
 # Debugging lessons
 
+## `claude removed independent lucia-bus`
+
+A classic upgrade kept the snapshot of an edited skill after it became optional. Copying the optional version back restored the old bytes, so the next upgrade removed a user-owned install. Release the snapshot on the first upgrade while preserving the edited copy. Exercise both update and uninstall with the actual optional files. The regression test `node --test --test-name-pattern="optional skills installed" tests/node/installer.test.js` reproduced the removal on 2026-12-25.
+
 ## `printf … | grep -q` under pipefail can fail a check that passed
 
 cause: `tests/gates/packaging.sh` checked the npx wrapper's `--status` output with `printf '%s\n' "${NOUT}" | grep -q 'MISS'` under `set -euo pipefail`. `grep -q` exits at its first match; if `printf` still has output to write, it gets EPIPE (or SIGPIPE, 141), and pipefail turns the pipeline red although MISS was there. CI run 37561915639 on 947e322, a docs-only commit after a green a4113aa, failed with `printf: write error: Broken pipe` then `FAIL: npx wrapper --status lost install.sh's MISS output`, and attempt 2 of the same run passed; 3000 local repeats on macOS bash 3.2 did not reproduce it, so whether it fires depends on scheduling and output size | proven-by: Codex on /bin/bash with MISS early in 128 KiB of output: the pipe form exits 141 under pipefail, `grep -q MISS <<<"$out"` exits 0, and the same here-string over output without MISS still exits 1 | fix: a here-string at that check, which keeps the assertion. The other checks in `tests/gates` and `test.sh` that piped output into `grep -q` were moved to here-strings in 2b4c44d and de4dfcd (2026-10-08), and `tests/gates/core.sh` now fails on any new one ("nothing piped into grep -q"). For another red of that shape, read that pipeline's output and exit statuses to establish EPIPE first; a lone failure does not prove this race by itself | date: 2026-10-07

@@ -23,8 +23,8 @@ for README in "${ROOT}/README.md" "${ROOT}/README.th.md"; do
     || fail "$(basename "${README}") lost the Claude short-form Bus command"
   grep -qF 'lucia codex' "${README}" \
     || fail "$(basename "${README}") lost the Codex short-form Bus command"
-  grep -qF "| \`/lucia-chat\` |" "${README}" \
-    || fail "$(basename "${README}") lost lucia-chat from its skill table"
+  grep -qF "docs/agent-chat.md" "${README}" \
+    || fail "$(basename "${README}") lost the Agent Bus chat guide"
   grep -qF 'nudge ─►' "${README}" \
     || fail "$(basename "${README}") lost the nudge step from its Bus flow"
   # the review policy is one pass at most (skills/done/SKILL.md step 3); a
@@ -66,11 +66,17 @@ SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
 grep -q '^FAIL: index.html: canonical must be exactly' <<<"${SITE_OUT}" \
   || fail "site check failed the canonical fixture for another reason: ${SITE_OUT}"
 # The count a search result shows is the meta description's, not the body's.
-sed '/name="description"/s/14 skills/13 skills/' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
+sed '/name="description"/s/8 skills/7 skills/' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
 SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
   && fail "site check accepted a stale skill count in the meta description"
-grep -q "^FAIL: index.html: states \['13', '14'\] skills" <<<"${SITE_OUT}" \
+grep -q "^FAIL: index.html: states \['7', '8'\] skills" <<<"${SITE_OUT}" \
   || fail "site check failed the skill-count fixture for another reason: ${SITE_OUT}"
+# A retired row can linger even though the count and all the core names are correct.
+sed 's#<code>/bisect</code>#<code>/bisect</code><code>/show</code>#' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
+SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
+  && fail "site check accepted a retired skill in the catalog"
+grep -q '^FAIL: index.html: skill list ' <<<"${SITE_OUT}" \
+  || fail "site check failed the retired skill fixture for another reason: ${SITE_OUT}"
 # Search Console re-reads its verification tag; a deploy without it unverifies the site.
 sed '/name="google-site-verification"/d' "${ROOT}/site/index.html" > "${SITE_FX}/index.html"
 SITE_OUT="$(python3 "${ROOT}/scripts/check-site.py" "${SITE_FX}" 2>&1)" \
@@ -295,15 +301,24 @@ assert sorted(agents) == actual_agents, f"agent catalog drift: {agents} != {actu
 plugin_agents = sorted(os.path.splitext(name)[0] for name in os.listdir(os.path.join(root, "agents"))
                        if name.endswith(".md"))
 assert plugin_agents == actual_agents, f"plugin agents/ drift: {plugin_agents} != {actual_agents}"
-assert len(skills) == 14, f"expected 14 cataloged skills, found {len(skills)}"
+assert skills == ["ready", "debug", "bisect", "done", "ship", "lucia-relay", "experiment", "retro"], skills
+retired = catalog("migrations/retired-skills.txt")
+assert sorted(retired) == sorted(["show", "imouto-mode", "plan", "lucia-bus", "lucia-chat", "discipline-report"]), retired
+assert not set(retired).intersection(skills)
+extras = sorted(name for name in os.listdir(os.path.join(root, "extras"))
+                if os.path.isfile(os.path.join(root, "extras", name, "SKILL.md")))
+assert extras == ["imouto-mode", "lucia-bus"], extras
 assert aliases == [], f"unexpected compatibility aliases: {aliases}"
-for metadata in ("package.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"):
-    assert "14 skills" in open(os.path.join(root, metadata)).read(), f"{metadata} skill count drift"
+for metadata in ("package.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", ".codex-plugin/plugin.json"):
+    assert "8 skills" in open(os.path.join(root, metadata)).read(), f"{metadata} skill count drift"
 for readme in ("README.md", "README.th.md"):
     # a translation that keeps the old count is worse than no translation:
     # README.th.md read "skill 12 ตัว" for a whole release after lucia-chat landed
     text = open(os.path.join(root, readme), encoding="utf-8").read()
     named = re.findall(r"(\d+) skills\b", text) + re.findall(r"skill (?:ทั้ง )?(\d+) ตัว", text)
+    listed = re.findall(r"(?m)^\| [^|]+ \| `/([a-z-]+)` \|", text)
+    assert listed == skills, f"{readme} commands disagree with the catalog: {listed}"
+    assert "extras/README.md" in text, f"{readme} lost the upgrade guide"
     assert named, f"{readme} no longer names its skill count"
     drift = sorted({n for n in named if int(n) != len(skills)})
     assert not drift, f"{readme} names {drift} skills, the catalog has {len(skills)}"
@@ -311,7 +326,7 @@ for readme in ("README.md", "README.th.md"):
                     "luciazero global-uninstall"):
         assert command in text, f"{readme} lost the persistent CLI command: {command}"
 publishing = open(os.path.join(root, "docs/publishing.md")).read()
-assert "carries the 14 skills" in publishing, "publishing channel skill count drift"
+assert "carries the 8 skills" in publishing, "publishing channel skill count drift"
 release_workflow = open(os.path.join(root, ".github/workflows/release.yml")).read()
 gate = release_workflow.find("- name: Validate release versions")
 publish = release_workflow.find("- name: Publish GitHub Release")
@@ -358,16 +373,16 @@ with tempfile.TemporaryDirectory() as tmp:
                           ("added", {**base, "luciazero/new.txt": ("n\n", 0o100644)}),
                           ("removed", {"luciazero/a.txt": ("a\n", 0o100644)})):
         assert verdict(files, f"{change}.zip") == 1, f"release ZIP check accepts a ZIP whose {change} changed"
-show = open(os.path.join(root, "skills/show/SKILL.md")).read()
+show = open(os.path.join(root, "skills/done/references/show.md")).read()
 for contract in ("What connects to what?", "What changed?", "What proves it?", "exit code", "Unknowns"):
     assert contract in show, f"show skill missing output contract: {contract}"
-imouto = open(os.path.join(root, "skills/imouto-mode/SKILL.md")).read()
+imouto = open(os.path.join(root, "extras/imouto-mode/SKILL.md")).read()
 imouto_normalized = " ".join(imouto.split())
 for contract in ("Default: off", "on", "focus", "off", "work first", "non-romantic", "Never auto-trigger",
                  "tsundere", "care through useful action", "Never insult", "Never withhold"):
     assert contract in imouto_normalized, f"imouto-mode missing contract: {contract}"
 assert "disable-model-invocation: true" in imouto, "imouto-mode must disable Claude model invocation"
-imouto_meta = open(os.path.join(root, "skills/imouto-mode/agents/openai.yaml")).read()
+imouto_meta = open(os.path.join(root, "extras/imouto-mode/agents/openai.yaml")).read()
 assert "allow_implicit_invocation: false" in imouto_meta, "imouto-mode must be explicit-only"
 PY
 if command -v node >/dev/null 2>&1; then
@@ -398,9 +413,15 @@ assert "README.th.md" not in paths, "Thai README leaked into staged npm package"
 assert "CHANGELOG.md" not in paths, "changelog leaked into staged npm package"
 for required in ("bin/luciazero.js", "bin/global.js", "bin/luciazero-agentd", "bin/luciazero-agentd.cmd", "bin/lib/installer.js",
                  "bin/lib/settings-wiring.js", "install.sh", "install-codex.sh", "claude/luciazero.md",
+                 "migrations/retired-skills.txt", "skills/retro/references/discipline-report.md",
+                 "skills/ready/references/plan.md", "skills/done/references/show.md",
                  "skills/ready/scripts/detect.cjs", "skills/done/scripts/revert-probe.cjs",
                  "skills/bisect/scripts/safe-bisect.cjs", "skills/ship/scripts/preflight.cjs"):
     assert required in paths, f"staged npm package lost {required}"
+core = sorted(["ready", "debug", "bisect", "done", "ship", "lucia-relay", "experiment", "retro"])
+assert sorted(p for p in paths if p.startswith("skills/") and p.endswith("/SKILL.md")) == [
+    f"skills/{name}/SKILL.md" for name in core]
+assert not any(p.startswith("extras/") for p in paths), "optional skills leaked into npm"
 ' || { rm -rf "${NP_STAGE}" "${NP_CACHE}"; fail "staged npm payload contract failed"; }
   NP_VERSION="$(node -p "require('${NP_DIR}/package.json').version")"
   NP_CLAUDE="$(mktemp -d)"

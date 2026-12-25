@@ -1,12 +1,15 @@
 ---
 name: retro
-description: Record durable lessons, null results, and footguns after hard work or debugging. Use when the user asks for a retro, dead ends need preserving, a task disproves an approach, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.
+description: Record durable lessons, null results, and footguns after hard work. Use for a retro, a dead end worth keeping, a disproved approach, local verification reports, nudge trends, or "จดบทเรียน". Keep repo knowledge separate from machine-local memory.
 ---
 
 # Retro
 
 Never re-derive a dead end twice. Record only knowledge future work cannot
 recover cheaply.
+
+For report-only requests, follow the [discipline report guide](references/discipline-report.md).
+Return the local findings without writing lessons.
 
 ## 1. Scan the session
 

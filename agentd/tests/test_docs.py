@@ -1,4 +1,4 @@
-"""The commands `/lucia-chat` teaches, checked against the CLI that has to run them.
+"""The commands the Agent Bus chat guide teaches, checked against the CLI that has to run them.
 
 A skill is prose until something parses it. `skills/lucia-chat/SKILL.md` shipped
 a workflow the daemon had outgrown -- three terminals, and a promise that
@@ -31,7 +31,7 @@ from luciazero_agentd import __main__ as cli
 from luciazero_agentd.__main__ import main, split_command
 from luciazero_agentd.store import Store
 
-SKILL = Path(__file__).resolve().parents[2] / "skills" / "lucia-chat" / "SKILL.md"
+SKILL = Path(__file__).resolve().parents[2] / "docs" / "agent-chat.md"
 #: Every spelling of the daemon a reader could type, longest first so the
 #: prefix is stripped whole.
 LAUNCHERS = ("python3 -m luciazero_agentd", "python -m luciazero_agentd", "py -3 -m luciazero_agentd",
@@ -82,7 +82,7 @@ def option_strings(parser: argparse.ArgumentParser) -> set[str]:
 
 
 class ChatSkillTests(unittest.TestCase):
-    """`skills/lucia-chat/SKILL.md` against `luciazero_agentd`."""
+    """`docs/agent-chat.md` against `luciazero_agentd`."""
 
     text = SKILL.read_text(encoding="utf-8")
 
@@ -158,6 +158,11 @@ class ChatCommandTests(unittest.TestCase):
                          "--between", "codex-architect", "claude-implementer", *argv])
         self.assertEqual(code, 0)
         return out.getvalue()
+
+    def test_it_points_to_the_opt_in_skill_before_giving_the_command(self) -> None:
+        printed = self.chat()
+        self.assertIn("extras/README.md", printed)
+        self.assertLess(printed.index("extras/README.md"), printed.index("/lucia-bus"))
 
     def test_it_names_the_knock_and_the_way_to_turn_it_off(self) -> None:
         printed = self.chat()
